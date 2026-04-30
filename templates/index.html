@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能房间设计程序</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <h1>🏠 智能房间设计程序</h1>
+            <p>选择户型或自由绘制，然后拖拽家具进行设计</p>
+        </header>
+
+        <div class="main-content">
+            <div class="control-panel">
+                <div class="section">
+                    <h3>📐 户型选择</h3>
+                    <select id="floorplanSelect" class="select-control">
+                        <option value="">-- 选择预设户型 --</option>
+                    </select>
+                    <div class="btn-group">
+                        <button id="customModeBtn" class="btn btn-secondary">✏️ 自定义绘制</button>
+                        <button id="clearCanvasBtn" class="btn btn-danger">🗑️ 清空画布</button>
+                    </div>
+                </div>
+
+                <div class="section" id="drawingTools" style="display: none;">
+                    <h3>🎨 绘图工具</h3>
+                    <div class="tool-group">
+                        <button id="drawRoomBtn" class="btn btn-secondary active">
+                            🟦 绘制房间
+                        </button>
+                        <button id="drawWallBtn" class="btn btn-secondary">
+                            ━ 绘制墙体
+                        </button>
+                        <button id="eraserBtn" class="btn btn-secondary">
+                            🧹 橡皮擦
+                        </button>
+                    </div>
+                    <div class="room-config">
+                        <label>房间类型：</label>
+                        <select id="roomTypeSelect" class="select-control">
+                            <option value="living">客厅</option>
+                            <option value="bedroom">卧室</option>
+                            <option value="kitchen">厨房</option>
+                            <option value="bathroom">卫生间</option>
+                            <option value="dining">餐厅</option>
+                            <option value="study">书房</option>
+                        </select>
+                    </div>
+                    <div class="room-config">
+                        <label>房间名称：</label>
+                        <input type="text" id="roomNameInput" class="input-control" placeholder="例如：主卧室">
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h3>🔧 操作提示</h3>
+                    <ul class="tips">
+                        <li>选择预设户型或手动绘制房间</li>
+                        <li>从下方家具面板拖拽家具到户型图</li>
+                        <li>点击已放置的家具可更换颜色</li>
+                        <li>双击家具可删除</li>
+                        <li>家具拖走后自动生成新的供再次使用</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="canvas-area">
+                <div class="canvas-container">
+                    <canvas id="floorplanCanvas" width="950" height="750"></canvas>
+                    <div id="placedFurniture" class="placed-furniture"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="furniture-panel">
+            <div class="category-tabs">
+                <button class="category-btn active" data-category="all">全部</button>
+                <button class="category-btn" data-category="living">客厅</button>
+                <button class="category-btn" data-category="bedroom">卧室</button>
+                <button class="category-btn" data-category="dining">餐厅</button>
+                <button class="category-btn" data-category="study">书房</button>
+                <button class="category-btn" data-category="kitchen">厨房</button>
+                <button class="category-btn" data-category="bathroom">卫生间</button>
+            </div>
+            <div class="furniture-items" id="furnitureItems">
+            </div>
+        </div>
+
+        <div id="colorPickerModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <h3>🎨 选择颜色</h3>
+                <div class="color-options" id="colorOptions">
+                </div>
+                <div class="modal-buttons">
+                    <button id="confirmColorBtn" class="btn btn-primary">确定</button>
+                    <button id="cancelColorBtn" class="btn btn-secondary">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
