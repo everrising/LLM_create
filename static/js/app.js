@@ -18,6 +18,7 @@ class RoomDesigner {
         
         this.selectedFurniture = null;
         this.selectedColorIndex = 0;
+        this.selectedShapeIndex = 0;
         this.currentFurnitureData = null;
         
         this.draggedFurniture = null;
@@ -25,6 +26,11 @@ class RoomDesigner {
         this.dragOffsetX = 0;
         this.dragOffsetY = 0;
         this.draggedSourceIndex = null;
+        
+        this.autoScaleEnabled = true;
+        this.currentScaleFactor = 1.0;
+        
+        this.shapes = [];
         
         this.init();
     }
@@ -39,13 +45,15 @@ class RoomDesigner {
 
     async loadData() {
         try {
-            const [floorplansResponse, furnitureResponse] = await Promise.all([
+            const [floorplansResponse, furnitureResponse, shapesResponse] = await Promise.all([
                 fetch('/api/floorplans'),
-                fetch('/api/furniture')
+                fetch('/api/furniture'),
+                fetch('/api/shapes')
             ]);
             
             this.floorplans = await floorplansResponse.json();
             this.furniture = await furnitureResponse.json();
+            this.shapes = await shapesResponse.json();
             
             this.populateFloorplanSelect();
         } catch (error) {
@@ -125,16 +133,20 @@ class RoomDesigner {
         this.canvas.addEventListener('mouseleave', (e) => this.handleCanvasMouseUp(e));
 
         document.getElementById('confirmColorBtn').addEventListener('click', () => {
-            this.confirmColorChange();
+            this.confirmFurnitureChange();
         });
 
         document.getElementById('cancelColorBtn').addEventListener('click', () => {
-            this.hideColorPicker();
+            this.hideFurnitureModal();
         });
 
-        document.getElementById('colorPickerModal').addEventListener('click', (e) => {
-            if (e.target.id === 'colorPickerModal') {
-                this.hideColorPicker();
+        document.getElementById('autoScaleToggle').addEventListener('change', (e) => {
+            this.autoScaleEnabled = e.target.checked;
+        });
+
+        document.getElementById('furnitureModal').addEventListener('click', (e) => {
+            if (e.target.id === 'furnitureModal') {
+                this.hideFurnitureModal();
             }
         });
     }
@@ -183,16 +195,160 @@ class RoomDesigner {
         previewDiv.textContent = item.name;
         previewDiv.style.fontSize = Math.min(10, previewWidth / 5) + 'px';
         
+        this.applyShapeToElement(previewDiv, item.defaultShape, previewWidth, previewHeight);
+        
+        const shapeIndicator = document.createElement('div');
+        shapeIndicator.className = 'shape-indicator';
+        shapeIndicator.textContent = item.shapeLabels[item.defaultShape] || item.defaultShape;
+        shapeIndicator.title = '形状: ' + (item.shapeLabels[item.defaultShape] || item.defaultShape);
+        
         const labelDiv = document.createElement('div');
         labelDiv.className = 'furniture-label';
         labelDiv.textContent = item.name;
         
         sourceDiv.appendChild(previewDiv);
+        sourceDiv.appendChild(shapeIndicator);
         sourceDiv.appendChild(labelDiv);
         
         sourceDiv.addEventListener('mousedown', (e) => this.startDragFromSource(e, item, index));
         
         container.appendChild(sourceDiv);
+    }
+
+    applyShapeToElement(element, shape, width, height) {
+        element.style.borderRadius = '4px';
+        element.style.clipPath = '';
+        
+        switch (shape) {
+            case 'circle':
+                element.style.borderRadius = '50%';
+                break;
+            case 'rounded':
+                element.style.borderRadius = Math.min(width, height) * 0.2 + 'px';
+                break;
+            case 'square':
+                const size = Math.min(width, height);
+                element.style.width = size + 'px';
+                element.style.height = size + 'px';
+                break;
+            case 'ellipse':
+                element.style.borderRadius = '50%';
+                break;
+            case 'hexagon':
+                element.style.clipPath = 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)';
+                element.style.borderRadius = '0';
+                break;
+            case 'lShape':
+                element.style.clipPath = 'polygon(0% 0%, 60% 0%, 60% 40%, 100% 40%, 100% 100%, 0% 100%)';
+                element.style.borderRadius = '0';
+                break;
+            case 'uShape':
+                element.style.clipPath = 'polygon(0% 0%, 35% 0%, 35% 60%, 65% 60%, 65% 0%, 100% 0%, 100% 100%, 0% 100%)';
+                element.style.borderRadius = '0';
+                break;
+        }
+    }
+
+    drawShape(ctx, shape, x, y, width, height, color) {
+        ctx.fillStyle = color;
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.lineWidth = 2;
+        
+        switch (shape) {
+            case 'rectangle':
+            case 'square':
+                ctx.beginPath();
+                ctx.rect(x, y, width, height);
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'rounded':
+                const radius = Math.min(width, height) * 0.15;
+                ctx.beginPath();
+                ctx.moveTo(x + radius, y);
+                ctx.lineTo(x + width - radius, y);
+                ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+                ctx.lineTo(x + width, y + height - radius);
+                ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+                ctx.lineTo(x + radius, y + height);
+                ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+                ctx.lineTo(x, y + radius);
+                ctx.quadraticCurveTo(x, y, x + radius, y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'circle':
+                const circleRadius = Math.min(width, height) / 2;
+                ctx.beginPath();
+                ctx.arc(x + width / 2, y + height / 2, circleRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'ellipse':
+                ctx.beginPath();
+                ctx.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'hexagon':
+                ctx.beginPath();
+                const hcx = x + width / 2;
+                const hcy = y + height / 2;
+                const hRadius = Math.min(width, height) / 2;
+                for (let i = 0; i < 6; i++) {
+                    const angle = (Math.PI / 3) * i - Math.PI / 2;
+                    const hx = hcx + hRadius * Math.cos(angle);
+                    const hy = hcy + hRadius * Math.sin(angle);
+                    if (i === 0) {
+                        ctx.moveTo(hx, hy);
+                    } else {
+                        ctx.lineTo(hx, hy);
+                    }
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'lShape':
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + width * 0.6, y);
+                ctx.lineTo(x + width * 0.6, y + height * 0.4);
+                ctx.lineTo(x + width, y + height * 0.4);
+                ctx.lineTo(x + width, y + height);
+                ctx.lineTo(x, y + height);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            case 'uShape':
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x + width * 0.35, y);
+                ctx.lineTo(x + width * 0.35, y + height * 0.6);
+                ctx.lineTo(x + width * 0.65, y + height * 0.6);
+                ctx.lineTo(x + width * 0.65, y);
+                ctx.lineTo(x + width, y);
+                ctx.lineTo(x + width, y + height);
+                ctx.lineTo(x, y + height);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                break;
+                
+            default:
+                ctx.beginPath();
+                ctx.rect(x, y, width, height);
+                ctx.fill();
+                ctx.stroke();
+        }
     }
 
     startDragFromSource(e, item, index) {
@@ -201,18 +357,34 @@ class RoomDesigner {
         
         const canvasRect = this.canvas.getBoundingClientRect();
         
+        let scaledWidth = item.width;
+        let scaledHeight = item.height;
+        
+        if (this.autoScaleEnabled && this.currentFloorplan) {
+            const scaleInfo = this.calculateOptimalScale(item);
+            scaledWidth = scaleInfo.width;
+            scaledHeight = scaleInfo.height;
+            this.currentScaleFactor = scaleInfo.scale;
+        }
+        
         this.draggedFurniture = {
             ...item,
             color: item.defaultColor,
-            x: e.clientX - canvasRect.left - item.width / 2,
-            y: e.clientY - canvasRect.top - item.height / 2,
+            shape: item.defaultShape,
+            width: scaledWidth,
+            height: scaledHeight,
+            originalWidth: item.width,
+            originalHeight: item.height,
+            scaleFactor: this.currentScaleFactor,
+            x: e.clientX - canvasRect.left - scaledWidth / 2,
+            y: e.clientY - canvasRect.top - scaledHeight / 2,
             uid: Date.now()
         };
         
         this.draggedSourceIndex = index;
         this.isDraggingPlaced = false;
         
-        this.showDragGhost(item, e.clientX, e.clientY);
+        this.showDragGhost(this.draggedFurniture, e.clientX, e.clientY);
         
         document.addEventListener('mousemove', this.handleDragMove.bind(this));
         document.addEventListener('mouseup', this.handleDragEnd.bind(this));
@@ -233,9 +405,7 @@ class RoomDesigner {
         
         ghost.style.width = item.width + 'px';
         ghost.style.height = item.height + 'px';
-        ghost.style.backgroundColor = item.defaultColor;
-        ghost.style.borderRadius = '4px';
-        ghost.style.border = '2px solid rgba(0, 0, 0, 0.2)';
+        ghost.style.backgroundColor = item.color;
         ghost.style.display = 'flex';
         ghost.style.alignItems = 'center';
         ghost.style.justifyContent = 'center';
@@ -243,7 +413,11 @@ class RoomDesigner {
         ghost.style.color = 'white';
         ghost.style.textShadow = '1px 1px 2px rgba(0, 0, 0, 0.5)';
         ghost.style.fontWeight = 'bold';
+        ghost.style.border = '2px solid rgba(0, 0, 0, 0.2)';
+        ghost.style.boxSizing = 'border-box';
         ghost.textContent = item.name;
+        
+        this.applyShapeToElement(ghost, item.shape, item.width, item.height);
         
         ghost.style.left = (clientX - item.width / 2) + 'px';
         ghost.style.top = (clientY - item.height / 2) + 'px';
@@ -289,6 +463,53 @@ class RoomDesigner {
         this.draggedSourceIndex = null;
     }
 
+    calculateOptimalScale(item) {
+        if (!this.currentFloorplan || !this.currentFloorplan.rooms.length) {
+            return { width: item.width, height: item.height, scale: 1.0 };
+        }
+        
+        let targetRoom = null;
+        let largestArea = 0;
+        
+        this.currentFloorplan.rooms.forEach(room => {
+            const area = room.width * room.height;
+            if (area > largestArea) {
+                largestArea = area;
+                targetRoom = room;
+            }
+        });
+        
+        if (!targetRoom) {
+            return { width: item.width, height: item.height, scale: 1.0 };
+        }
+        
+        const roomArea = targetRoom.width * targetRoom.height;
+        
+        let maxRatio = 0.25;
+        let minRatio = 0.05;
+        
+        if (roomArea < 40000) {
+            maxRatio = 0.2;
+            minRatio = 0.04;
+        } else if (roomArea > 100000) {
+            maxRatio = 0.3;
+            minRatio = 0.06;
+        }
+        
+        const itemArea = item.width * item.height;
+        const targetItemArea = roomArea * maxRatio;
+        
+        const scale = Math.sqrt(targetItemArea / itemArea);
+        
+        const finalScale = Math.max(0.3, Math.min(2.0, scale));
+        
+        return {
+            width: Math.round(item.width * finalScale),
+            height: Math.round(item.height * finalScale),
+            scale: finalScale
+        };
+    }
+
     placeFurniture(furnitureData) {
         this.placedFurniture.push(furnitureData);
         this.renderPlacedFurniture();
@@ -311,11 +532,21 @@ class RoomDesigner {
             div.textContent = item.name;
             div.style.fontSize = Math.min(12, item.width / 8) + 'px';
             
+            this.applyShapeToElement(div, item.shape || 'rectangle', item.width, item.height);
+            
+            if (item.scaleFactor && item.scaleFactor !== 1.0) {
+                const scaleBadge = document.createElement('div');
+                scaleBadge.className = 'scale-badge';
+                scaleBadge.textContent = (item.scaleFactor * 100).toFixed(0) + '%';
+                scaleBadge.title = '缩放比例: ' + (item.scaleFactor * 100).toFixed(0) + '%';
+                div.appendChild(scaleBadge);
+            }
+            
             div.addEventListener('mousedown', (e) => this.startDragPlaced(e, index));
             div.addEventListener('click', (e) => {
                 if (!this.isDraggingPlaced) {
                     e.stopPropagation();
-                    this.showColorPicker(index);
+                    this.showFurnitureModal(index);
                 }
             });
             div.addEventListener('dblclick', (e) => {
@@ -380,15 +611,15 @@ class RoomDesigner {
         this.draggedSourceIndex = null;
     }
 
-    showColorPicker(index) {
+    showFurnitureModal(index) {
         this.selectedFurniture = index;
         this.currentFurnitureData = this.placedFurniture[index];
         
         const originalItem = this.furniture.find(f => f.id === this.currentFurnitureData.id);
         if (!originalItem) return;
         
-        const container = document.getElementById('colorOptions');
-        container.innerHTML = '';
+        const colorContainer = document.getElementById('colorOptions');
+        colorContainer.innerHTML = '';
         
         this.selectedColorIndex = originalItem.availableColors.indexOf(this.currentFurnitureData.color);
         if (this.selectedColorIndex === -1) this.selectedColorIndex = 0;
@@ -405,26 +636,100 @@ class RoomDesigner {
                 this.selectedColorIndex = idx;
             });
             
-            container.appendChild(option);
+            colorContainer.appendChild(option);
         });
         
-        document.getElementById('colorPickerModal').style.display = 'flex';
+        const shapeContainer = document.getElementById('shapeOptions');
+        shapeContainer.innerHTML = '';
+        
+        const currentShape = this.currentFurnitureData.shape || originalItem.defaultShape;
+        this.selectedShapeIndex = originalItem.availableShapes.indexOf(currentShape);
+        if (this.selectedShapeIndex === -1) this.selectedShapeIndex = 0;
+        
+        originalItem.availableShapes.forEach((shapeId, idx) => {
+            const shapeLabel = originalItem.shapeLabels[shapeId] || shapeId;
+            const shapeInfo = this.shapes.find(s => s.id === shapeId);
+            
+            const option = document.createElement('div');
+            option.className = 'shape-option' + (idx === this.selectedShapeIndex ? ' selected' : '');
+            option.dataset.index = idx;
+            option.dataset.shape = shapeId;
+            
+            const icon = document.createElement('span');
+            icon.className = 'shape-icon';
+            icon.textContent = shapeInfo?.icon || '▢';
+            
+            const label = document.createElement('span');
+            label.className = 'shape-label';
+            label.textContent = shapeLabel;
+            
+            option.appendChild(icon);
+            option.appendChild(label);
+            
+            const previewCanvas = document.createElement('canvas');
+            previewCanvas.width = 50;
+            previewCanvas.height = 50;
+            previewCanvas.className = 'shape-preview-canvas';
+            const pctx = previewCanvas.getContext('2d');
+            pctx.clearRect(0, 0, 50, 50);
+            this.drawShape(pctx, shapeId, 5, 5, 40, 40, originalItem.defaultColor);
+            option.appendChild(previewCanvas);
+            
+            option.addEventListener('click', () => {
+                document.querySelectorAll('.shape-option').forEach(o => o.classList.remove('selected'));
+                option.classList.add('selected');
+                this.selectedShapeIndex = idx;
+            });
+            
+            shapeContainer.appendChild(option);
+        });
+        
+        const scaleContainer = document.getElementById('scaleOptions');
+        if (scaleContainer) {
+            const scaleSlider = document.getElementById('scaleSlider');
+            const scaleValue = document.getElementById('scaleValue');
+            
+            const currentScale = this.currentFurnitureData.scaleFactor || 1.0;
+            scaleSlider.value = currentScale * 100;
+            scaleValue.textContent = Math.round(currentScale * 100) + '%';
+            
+            scaleSlider.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                scaleValue.textContent = val + '%';
+            });
+        }
+        
+        document.getElementById('furnitureModal').style.display = 'flex';
     }
 
-    confirmColorChange() {
+    confirmFurnitureChange() {
         if (this.selectedFurniture === null) return;
         
         const originalItem = this.furniture.find(f => f.id === this.currentFurnitureData.id);
         if (originalItem) {
             this.placedFurniture[this.selectedFurniture].color = originalItem.availableColors[this.selectedColorIndex];
+            
+            if (originalItem.availableShapes[this.selectedShapeIndex]) {
+                this.placedFurniture[this.selectedFurniture].shape = originalItem.availableShapes[this.selectedShapeIndex];
+            }
+            
+            const scaleSlider = document.getElementById('scaleSlider');
+            if (scaleSlider) {
+                const newScale = parseInt(scaleSlider.value) / 100;
+                const originalData = this.placedFurniture[this.selectedFurniture];
+                originalData.width = Math.round(originalData.originalWidth * newScale);
+                originalData.height = Math.round(originalData.originalHeight * newScale);
+                originalData.scaleFactor = newScale;
+            }
+            
             this.renderPlacedFurniture();
         }
         
-        this.hideColorPicker();
+        this.hideFurnitureModal();
     }
 
-    hideColorPicker() {
-        document.getElementById('colorPickerModal').style.display = 'none';
+    hideFurnitureModal() {
+        document.getElementById('furnitureModal').style.display = 'none';
         this.selectedFurniture = null;
         this.currentFurnitureData = null;
     }
