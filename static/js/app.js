@@ -445,17 +445,35 @@ class RoomDesigner {
         if (!this.draggedFurniture) return;
         
         const canvasRect = this.canvas.getBoundingClientRect();
-        const x = e.clientX - canvasRect.left - this.draggedFurniture.width / 2;
-        const y = e.clientY - canvasRect.top - this.draggedFurniture.height / 2;
+        const mouseX = e.clientX - canvasRect.left;
+        const mouseY = e.clientY - canvasRect.top;
         
-        const isOnCanvas = x >= 0 && x <= this.canvas.width - this.draggedFurniture.width &&
-                          y >= 0 && y <= this.canvas.height - this.draggedFurniture.height;
+        const isMouseOnCanvas = mouseX >= 0 && mouseX <= this.canvas.width &&
+                               mouseY >= 0 && mouseY <= this.canvas.height;
         
-        if (isOnCanvas && this.currentFloorplan) {
+        const canPlace = isMouseOnCanvas && (this.currentFloorplan || this.drawingMode);
+        
+        if (canPlace) {
+            let x = mouseX - this.draggedFurniture.width / 2;
+            let y = mouseY - this.draggedFurniture.height / 2;
+            
+            x = Math.max(0, Math.min(x, this.canvas.width - this.draggedFurniture.width));
+            y = Math.max(0, Math.min(y, this.canvas.height - this.draggedFurniture.height));
+            
+            if (!this.currentFloorplan && this.drawingMode) {
+                this.currentFloorplan = {
+                    id: 'custom',
+                    name: '自定义户型',
+                    width: this.canvas.width,
+                    height: this.canvas.height,
+                    rooms: []
+                };
+            }
+            
             this.placeFurniture({
                 ...this.draggedFurniture,
-                x: Math.max(0, Math.min(x, this.canvas.width - this.draggedFurniture.width)),
-                y: Math.max(0, Math.min(y, this.canvas.height - this.draggedFurniture.height))
+                x: x,
+                y: y
             });
         }
         
@@ -543,11 +561,10 @@ class RoomDesigner {
             }
             
             div.addEventListener('mousedown', (e) => this.startDragPlaced(e, index));
-            div.addEventListener('click', (e) => {
-                if (!this.isDraggingPlaced) {
-                    e.stopPropagation();
-                    this.showFurnitureModal(index);
-                }
+            div.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                this.showFurnitureModal(index);
             });
             div.addEventListener('dblclick', (e) => {
                 e.stopPropagation();
