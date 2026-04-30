@@ -283,41 +283,10 @@ class RoomDesigner {
                 x: Math.max(0, Math.min(x, this.canvas.width - this.draggedFurniture.width)),
                 y: Math.max(0, Math.min(y, this.canvas.height - this.draggedFurniture.height))
             });
-            
-            if (this.draggedSourceIndex !== null) {
-                this.restoreFurnitureSource(this.draggedSourceIndex);
-            }
         }
         
         this.draggedFurniture = null;
         this.draggedSourceIndex = null;
-    }
-
-    restoreFurnitureSource(index) {
-        const container = document.getElementById('furnitureItems');
-        const sources = container.querySelectorAll('.furniture-source');
-        const activeCategory = document.querySelector('.category-btn.active').dataset.category;
-        
-        let itemToRestore = null;
-        if (activeCategory === 'all') {
-            itemToRestore = this.furniture[index];
-        } else {
-            const filtered = this.furniture.filter(f => f.category === activeCategory);
-            itemToRestore = filtered[index];
-        }
-        
-        if (!itemToRestore) return;
-        
-        let found = false;
-        sources.forEach(source => {
-            if (source.dataset.furnitureId === itemToRestore.id) {
-                found = true;
-            }
-        });
-        
-        if (!found) {
-            this.createFurnitureSource(itemToRestore, index);
-        }
     }
 
     placeFurniture(furnitureData) {
