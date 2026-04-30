@@ -32,6 +32,10 @@ class RoomDesigner {
         
         this.shapes = [];
         
+        this.clickTimeout = null;
+        this.clickDelay = 300;
+        this.dragOccurred = false;
+        
         this.init();
     }
 
@@ -560,14 +564,36 @@ class RoomDesigner {
                 div.appendChild(scaleBadge);
             }
             
-            div.addEventListener('mousedown', (e) => this.startDragPlaced(e, index));
-            div.addEventListener('contextmenu', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                this.showFurnitureModal(index);
+            div.addEventListener('mousedown', (e) => {
+                this.dragOccurred = false;
+                this.startDragPlaced(e, index);
             });
+            
+            div.addEventListener('click', (e) => {
+                e.stopPropagation();
+                
+                if (this.clickTimeout) {
+                    clearTimeout(this.clickTimeout);
+                    this.clickTimeout = null;
+                    return;
+                }
+                
+                this.clickTimeout = setTimeout(() => {
+                    if (!this.dragOccurred) {
+                        this.showFurnitureModal(index);
+                    }
+                    this.clickTimeout = null;
+                }, this.clickDelay);
+            });
+            
             div.addEventListener('dblclick', (e) => {
                 e.stopPropagation();
+                
+                if (this.clickTimeout) {
+                    clearTimeout(this.clickTimeout);
+                    this.clickTimeout = null;
+                }
+                
                 this.removePlacedFurniture(index);
             });
             
@@ -595,6 +621,8 @@ class RoomDesigner {
 
     handleDragPlacedMove(e) {
         if (!this.isDraggingPlaced || !this.draggedFurniture) return;
+        
+        this.dragOccurred = true;
         
         const canvasRect = this.canvas.getBoundingClientRect();
         let x = e.clientX - canvasRect.left - this.dragOffsetX;
