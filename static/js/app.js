@@ -43,6 +43,11 @@ class RoomDesigner {
         this.pendingFurnitureX = 0;
         this.pendingFurnitureY = 0;
         
+        this.handleDragPlacedMoveBound = this.handleDragPlacedMove.bind(this);
+        this.handleDragPlacedEndBound = this.handleDragPlacedEnd.bind(this);
+        this.handleDragMoveBound = this.handleDragMove.bind(this);
+        this.handleDragEndBound = this.handleDragEnd.bind(this);
+        
         this.init();
     }
 
@@ -439,8 +444,8 @@ class RoomDesigner {
         
         this.showDragGhost(this.draggedFurniture, e.clientX, e.clientY);
         
-        document.addEventListener('mousemove', this.handleDragMove.bind(this));
-        document.addEventListener('mouseup', this.handleDragEnd.bind(this));
+        document.addEventListener('mousemove', this.handleDragMoveBound);
+        document.addEventListener('mouseup', this.handleDragEndBound);
     }
 
     showDragGhost(item, clientX, clientY) {
@@ -487,8 +492,8 @@ class RoomDesigner {
     }
 
     handleDragEnd(e) {
-        document.removeEventListener('mousemove', this.handleDragMove.bind(this));
-        document.removeEventListener('mouseup', this.handleDragEnd.bind(this));
+        document.removeEventListener('mousemove', this.handleDragMoveBound);
+        document.removeEventListener('mouseup', this.handleDragEndBound);
         
         const ghost = document.querySelector('.drag-ghost');
         if (ghost) {
@@ -614,35 +619,11 @@ class RoomDesigner {
             }
             
             div.addEventListener('mousedown', (e) => {
-                this.dragOccurred = false;
                 this.startDragPlaced(e, index);
-            });
-            
-            div.addEventListener('click', (e) => {
-                e.stopPropagation();
-                
-                if (this.clickTimeout) {
-                    clearTimeout(this.clickTimeout);
-                    this.clickTimeout = null;
-                    return;
-                }
-                
-                this.clickTimeout = setTimeout(() => {
-                    if (!this.dragOccurred) {
-                        this.showFurnitureModal(index);
-                    }
-                    this.clickTimeout = null;
-                }, this.clickDelay);
             });
             
             div.addEventListener('dblclick', (e) => {
                 e.stopPropagation();
-                
-                if (this.clickTimeout) {
-                    clearTimeout(this.clickTimeout);
-                    this.clickTimeout = null;
-                }
-                
                 this.removePlacedFurniture(index);
             });
             
@@ -664,8 +645,8 @@ class RoomDesigner {
         
         e.target.classList.add('selected');
         
-        document.addEventListener('mousemove', this.handleDragPlacedMove.bind(this));
-        document.addEventListener('mouseup', this.handleDragPlacedEnd.bind(this));
+        document.addEventListener('mousemove', this.handleDragPlacedMoveBound);
+        document.addEventListener('mouseup', this.handleDragPlacedEndBound);
     }
 
     handleDragPlacedMove(e) {
@@ -712,8 +693,8 @@ class RoomDesigner {
     }
 
     handleDragPlacedEnd(e) {
-        document.removeEventListener('mousemove', this.handleDragPlacedMove.bind(this));
-        document.removeEventListener('mouseup', this.handleDragPlacedEnd.bind(this));
+        document.removeEventListener('mousemove', this.handleDragPlacedMoveBound);
+        document.removeEventListener('mouseup', this.handleDragPlacedEndBound);
         
         const shouldDelete = this.isOverDeleteZone;
         
