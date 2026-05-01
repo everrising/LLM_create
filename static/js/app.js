@@ -153,6 +153,10 @@ class RoomDesigner {
             this.hideFurnitureModal();
         });
 
+        document.getElementById('modalCloseBtn').addEventListener('click', () => {
+            this.hideFurnitureModal();
+        });
+
         document.getElementById('autoScaleToggle').addEventListener('change', (e) => {
             this.autoScaleEnabled = e.target.checked;
         });
