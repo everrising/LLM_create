@@ -544,13 +544,15 @@ class RoomDesigner {
             metalness: 0
         });
 
-        const wallThickness = 0.2;
+        const wallThickness = 0.15;
+        const roomCenterX = room.x + room.width / 2;
+        const roomCenterZ = room.z + room.depth / 2;
 
         const backWall = new THREE.Mesh(
             new THREE.BoxGeometry(room.width, wallHeight, wallThickness),
             wallMaterial
         );
-        backWall.position.set(room.x + room.width / 2, wallHeight / 2, room.z);
+        backWall.position.set(roomCenterX, wallHeight / 2, room.z);
         backWall.castShadow = true;
         backWall.receiveShadow = true;
         this.view3D.scene.add(backWall);
@@ -559,7 +561,7 @@ class RoomDesigner {
             new THREE.BoxGeometry(room.width, wallHeight, wallThickness),
             wallMaterial
         );
-        frontWall.position.set(room.x + room.width / 2, wallHeight / 2, room.z + room.depth);
+        frontWall.position.set(roomCenterX, wallHeight / 2, room.z + room.depth);
         frontWall.castShadow = true;
         frontWall.receiveShadow = true;
         this.view3D.scene.add(frontWall);
@@ -568,7 +570,7 @@ class RoomDesigner {
             new THREE.BoxGeometry(wallThickness, wallHeight, room.depth),
             wallMaterial
         );
-        leftWall.position.set(room.x, wallHeight / 2, room.z + room.depth / 2);
+        leftWall.position.set(room.x, wallHeight / 2, roomCenterZ);
         leftWall.castShadow = true;
         leftWall.receiveShadow = true;
         this.view3D.scene.add(leftWall);
@@ -577,7 +579,7 @@ class RoomDesigner {
             new THREE.BoxGeometry(wallThickness, wallHeight, room.depth),
             wallMaterial
         );
-        rightWall.position.set(room.x + room.width, wallHeight / 2, room.z + room.depth / 2);
+        rightWall.position.set(room.x + room.width, wallHeight / 2, roomCenterZ);
         rightWall.castShadow = true;
         rightWall.receiveShadow = true;
         this.view3D.scene.add(rightWall);
@@ -593,127 +595,982 @@ class RoomDesigner {
     }
 
     create3DFurnitureMesh(item) {
-        let geometry;
-        const material = new THREE.MeshStandardMaterial({
-            color: new THREE.Color(item.color),
+        const color = new THREE.Color(item.color);
+        const baseMaterial = new THREE.MeshStandardMaterial({
+            color: color,
             roughness: 0.7,
             metalness: 0.1
         });
+
+        const centerX = item.x + item.width / 2;
+        const centerZ = item.z + item.depth / 2;
 
         const type = item.type || 'box';
 
         switch (type) {
             case 'bed':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DBed(item, centerX, centerZ, color);
             case 'sofa':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DSofa(item, centerX, centerZ, color);
             case 'chair':
-                const chairGroup = new THREE.Group();
-                const seatGeometry = new THREE.BoxGeometry(item.width, item.height * 0.4, item.depth);
-                const seat = new THREE.Mesh(seatGeometry, material);
-                seat.position.y = item.height * 0.2;
-                chairGroup.add(seat);
-
-                const backGeometry = new THREE.BoxGeometry(item.width, item.height * 0.6, item.depth * 0.2);
-                const back = new THREE.Mesh(backGeometry, material);
-                back.position.y = item.height * 0.5;
-                back.position.z = -item.depth * 0.4;
-                chairGroup.add(back);
-
-                chairGroup.position.set(item.x + item.width / 2, 0, item.z + item.depth / 2);
-                chairGroup.castShadow = true;
-                chairGroup.receiveShadow = true;
-                chairGroup.userData = { type: 'furniture', name: item.name };
-                return chairGroup;
+                return this.create3DChair(item, centerX, centerZ, color);
             case 'table':
-            case 'desk':
             case 'coffeetable':
             case 'diningtable':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DTable(item, centerX, centerZ, color);
+            case 'desk':
+                return this.create3DDesk(item, centerX, centerZ, color);
             case 'wardrobe':
+                return this.create3DWardrobe(item, centerX, centerZ, color);
             case 'bookshelf':
+                return this.create3DBookshelf(item, centerX, centerZ, color);
             case 'cabinet':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DCabinet(item, centerX, centerZ, color);
             case 'refrigerator':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DRefrigerator(item, centerX, centerZ);
             case 'bathtub':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DBathtub(item, centerX, centerZ);
             case 'toilet':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DToilet(item, centerX, centerZ);
             case 'sink':
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
-                break;
+                return this.create3DSink(item, centerX, centerZ);
+            case 'counter':
+                return this.create3DCounter(item, centerX, centerZ, color);
             case 'plant':
-                const plantGroup = new THREE.Group();
-                const potGeometry = new THREE.CylinderGeometry(item.width * 0.4, item.width * 0.35, item.height * 0.3, 8);
-                const potMaterial = new THREE.MeshStandardMaterial({
-                    color: 0x8B4513,
+                return this.create3DPlant(item, centerX, centerZ, color);
+            case 'mirror':
+                return this.create3DMirror(item, centerX, centerZ, color);
+            default:
+                const defaultGeometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                const defaultMesh = new THREE.Mesh(defaultGeometry, baseMaterial);
+                defaultMesh.position.set(centerX, item.height / 2, centerZ);
+                defaultMesh.castShadow = true;
+                defaultMesh.receiveShadow = true;
+                defaultMesh.userData = { type: 'furniture', name: item.name };
+                return defaultMesh;
+        }
+    }
+
+    create3DBed(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const mattressMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.8
+        });
+        
+        const mattressGeometry = new THREE.BoxGeometry(item.width * 0.95, item.height * 0.6, item.depth * 0.9);
+        const mattress = new THREE.Mesh(mattressGeometry, mattressMaterial);
+        mattress.position.y = item.height * 0.5;
+        mattress.castShadow = true;
+        group.add(mattress);
+        
+        const frameMaterial = new THREE.MeshStandardMaterial({
+            color: 0x654321,
+            roughness: 0.9
+        });
+        
+        const frameHeight = item.height * 0.3;
+        const frameGeometry = new THREE.BoxGeometry(item.width, frameHeight, item.depth);
+        const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+        frame.position.y = frameHeight / 2;
+        frame.castShadow = true;
+        frame.receiveShadow = true;
+        group.add(frame);
+        
+        const pillowMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.7
+        });
+        
+        const pillowWidth = item.width * 0.3;
+        const pillowHeight = item.height * 0.2;
+        const pillowDepth = item.depth * 0.25;
+        
+        const pillow1Geometry = new THREE.BoxGeometry(pillowWidth, pillowHeight, pillowDepth);
+        const pillow1 = new THREE.Mesh(pillow1Geometry, pillowMaterial);
+        pillow1.position.set(-item.width * 0.25, item.height * 0.5 + pillowHeight / 2, -item.depth * 0.3);
+        pillow1.castShadow = true;
+        group.add(pillow1);
+        
+        const pillow2 = new THREE.Mesh(pillow1Geometry, pillowMaterial);
+        pillow2.position.set(item.width * 0.25, item.height * 0.5 + pillowHeight / 2, -item.depth * 0.3);
+        pillow2.castShadow = true;
+        group.add(pillow2);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DSofa(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const sofaMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.8
+        });
+        
+        const cushionGeometry = new THREE.BoxGeometry(item.width * 0.9, item.height * 0.4, item.depth * 0.6);
+        const cushion = new THREE.Mesh(cushionGeometry, sofaMaterial);
+        cushion.position.y = item.height * 0.4;
+        cushion.castShadow = true;
+        group.add(cushion);
+        
+        const backGeometry = new THREE.BoxGeometry(item.width * 0.9, item.height * 0.6, item.depth * 0.2);
+        const back = new THREE.Mesh(backGeometry, sofaMaterial);
+        back.position.y = item.height * 0.7;
+        back.position.z = -item.depth * 0.25;
+        back.castShadow = true;
+        group.add(back);
+        
+        const legMaterial = new THREE.MeshStandardMaterial({
+            color: 0x333333,
+            roughness: 0.6
+        });
+        
+        const legSize = Math.min(item.width, item.depth) * 0.05;
+        const legHeight = item.height * 0.15;
+        const legGeometry = new THREE.BoxGeometry(legSize, legHeight, legSize);
+        
+        const legPositions = [
+            [-item.width * 0.35, -item.depth * 0.15],
+            [item.width * 0.35, -item.depth * 0.15],
+            [-item.width * 0.35, item.depth * 0.15],
+            [item.width * 0.35, item.depth * 0.15]
+        ];
+        
+        legPositions.forEach(pos => {
+            const leg = new THREE.Mesh(legGeometry, legMaterial);
+            leg.position.set(pos[0], legHeight / 2, pos[1]);
+            leg.castShadow = true;
+            group.add(leg);
+        });
+        
+        const armMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.9),
+            roughness: 0.8
+        });
+        
+        const armWidth = item.depth * 0.2;
+        const armHeight = item.height * 0.6;
+        const armDepth = item.depth * 0.5;
+        const armGeometry = new THREE.BoxGeometry(armWidth, armHeight, armDepth);
+        
+        const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+        leftArm.position.set(-item.width * 0.4, armHeight / 2 + item.height * 0.15, 0);
+        leftArm.castShadow = true;
+        group.add(leftArm);
+        
+        const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+        rightArm.position.set(item.width * 0.4, armHeight / 2 + item.height * 0.15, 0);
+        rightArm.castShadow = true;
+        group.add(rightArm);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DChair(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const chairMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.8
+        });
+        
+        const seatWidth = item.width * 0.8;
+        const seatDepth = item.depth * 0.8;
+        const seatHeight = item.height * 0.4;
+        const seatGeometry = new THREE.BoxGeometry(seatWidth, seatHeight * 0.3, seatDepth);
+        const seat = new THREE.Mesh(seatGeometry, chairMaterial);
+        seat.position.y = seatHeight;
+        seat.castShadow = true;
+        group.add(seat);
+        
+        const backWidth = seatWidth;
+        const backHeight = item.height * 0.5;
+        const backDepth = item.depth * 0.1;
+        const backGeometry = new THREE.BoxGeometry(backWidth, backHeight, backDepth);
+        const back = new THREE.Mesh(backGeometry, chairMaterial);
+        back.position.y = seatHeight + backHeight / 2;
+        back.position.z = -seatDepth / 2 + backDepth / 2;
+        back.castShadow = true;
+        group.add(back);
+        
+        const legMaterial = new THREE.MeshStandardMaterial({
+            color: 0x4a4a4a,
+            roughness: 0.6
+        });
+        
+        const legSize = Math.min(item.width, item.depth) * 0.08;
+        const legGeometry = new THREE.CylinderGeometry(legSize / 2, legSize / 2, seatHeight, 8);
+        
+        const legPositions = [
+            [-seatWidth * 0.35, -seatDepth * 0.35],
+            [seatWidth * 0.35, -seatDepth * 0.35],
+            [-seatWidth * 0.35, seatDepth * 0.35],
+            [seatWidth * 0.35, seatDepth * 0.35]
+        ];
+        
+        legPositions.forEach(pos => {
+            const leg = new THREE.Mesh(legGeometry, legMaterial);
+            leg.position.set(pos[0], seatHeight / 2, pos[1]);
+            leg.castShadow = true;
+            group.add(leg);
+        });
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DTable(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const tableMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.7
+        });
+        
+        const topThickness = item.height * 0.2;
+        const topGeometry = new THREE.BoxGeometry(item.width, topThickness, item.depth);
+        const top = new THREE.Mesh(topGeometry, tableMaterial);
+        top.position.y = item.height - topThickness / 2;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        group.add(top);
+        
+        const legMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.8),
+            roughness: 0.8
+        });
+        
+        const legWidth = Math.min(item.width, item.depth) * 0.1;
+        const legHeight = item.height * 0.8;
+        const legGeometry = new THREE.BoxGeometry(legWidth, legHeight, legWidth);
+        
+        const legPositions = [
+            [-item.width * 0.4, -item.depth * 0.4],
+            [item.width * 0.4, -item.depth * 0.4],
+            [-item.width * 0.4, item.depth * 0.4],
+            [item.width * 0.4, item.depth * 0.4]
+        ];
+        
+        legPositions.forEach(pos => {
+            const leg = new THREE.Mesh(legGeometry, legMaterial);
+            leg.position.set(pos[0], legHeight / 2, pos[1]);
+            leg.castShadow = true;
+            group.add(leg);
+        });
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DDesk(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const deskMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.7
+        });
+        
+        const topThickness = item.height * 0.15;
+        const topGeometry = new THREE.BoxGeometry(item.width, topThickness, item.depth);
+        const top = new THREE.Mesh(topGeometry, deskMaterial);
+        top.position.y = item.height - topThickness / 2;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        group.add(top);
+        
+        const sideMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.9),
+            roughness: 0.8
+        });
+        
+        const sideWidth = item.width * 0.15;
+        const sideHeight = item.height * 0.85;
+        const sideDepth = item.depth * 0.9;
+        const sideGeometry = new THREE.BoxGeometry(sideWidth, sideHeight, sideDepth);
+        
+        const leftSide = new THREE.Mesh(sideGeometry, sideMaterial);
+        leftSide.position.set(-item.width * 0.42, sideHeight / 2, 0);
+        leftSide.castShadow = true;
+        group.add(leftSide);
+        
+        const rightSide = new THREE.Mesh(sideGeometry, sideMaterial);
+        rightSide.position.set(item.width * 0.42, sideHeight / 2, 0);
+        rightSide.castShadow = true;
+        group.add(rightSide);
+        
+        const drawerMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.85),
+            roughness: 0.8
+        });
+        
+        const drawerWidth = item.width * 0.6;
+        const drawerHeight = sideHeight * 0.4;
+        const drawerDepth = sideDepth * 0.4;
+        const drawerGeometry = new THREE.BoxGeometry(drawerWidth, drawerHeight, drawerDepth);
+        
+        const drawer = new THREE.Mesh(drawerGeometry, drawerMaterial);
+        drawer.position.set(0, sideHeight * 0.4, -sideDepth * 0.3);
+        drawer.castShadow = true;
+        group.add(drawer);
+        
+        const handleMaterial = new THREE.MeshStandardMaterial({
+            color: 0x888888,
+            roughness: 0.5,
+            metalness: 0.5
+        });
+        
+        const handleGeometry = new THREE.BoxGeometry(drawerWidth * 0.3, 0.05, 0.05);
+        const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+        handle.position.set(0, sideHeight * 0.4, -sideDepth * 0.5);
+        handle.castShadow = true;
+        group.add(handle);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DWardrobe(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const wardrobeMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.7
+        });
+        
+        const bodyGeometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+        const body = new THREE.Mesh(bodyGeometry, wardrobeMaterial);
+        body.position.y = item.height / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        
+        const doorMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.95),
+            roughness: 0.8
+        });
+        
+        const doorWidth = item.width * 0.47;
+        const doorHeight = item.height * 0.95;
+        const doorDepth = item.depth * 0.1;
+        const doorGeometry = new THREE.BoxGeometry(doorWidth, doorHeight, doorDepth);
+        
+        const leftDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+        leftDoor.position.set(-item.width * 0.24, item.height / 2, item.depth / 2 + doorDepth / 2);
+        leftDoor.castShadow = true;
+        group.add(leftDoor);
+        
+        const rightDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+        rightDoor.position.set(item.width * 0.24, item.height / 2, item.depth / 2 + doorDepth / 2);
+        rightDoor.castShadow = true;
+        group.add(rightDoor);
+        
+        const handleMaterial = new THREE.MeshStandardMaterial({
+            color: 0x888888,
+            roughness: 0.5,
+            metalness: 0.5
+        });
+        
+        const handleGeometry = new THREE.CylinderGeometry(0.03, 0.03, 0.1, 8);
+        
+        const leftHandle = new THREE.Mesh(handleGeometry, handleMaterial);
+        leftHandle.position.set(-item.width * 0.02, item.height / 2, item.depth / 2 + doorDepth + 0.05);
+        leftHandle.rotation.x = Math.PI / 2;
+        leftHandle.castShadow = true;
+        group.add(leftHandle);
+        
+        const rightHandle = new THREE.Mesh(handleGeometry, handleMaterial);
+        rightHandle.position.set(item.width * 0.02, item.height / 2, item.depth / 2 + doorDepth + 0.05);
+        rightHandle.rotation.x = Math.PI / 2;
+        rightHandle.castShadow = true;
+        group.add(rightHandle);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DBookshelf(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const shelfMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.7
+        });
+        
+        const sideGeometry = new THREE.BoxGeometry(item.width * 0.05, item.height, item.depth);
+        
+        const leftSide = new THREE.Mesh(sideGeometry, shelfMaterial);
+        leftSide.position.set(-item.width * 0.47, item.height / 2, 0);
+        leftSide.castShadow = true;
+        group.add(leftSide);
+        
+        const rightSide = new THREE.Mesh(sideGeometry, shelfMaterial);
+        rightSide.position.set(item.width * 0.47, item.height / 2, 0);
+        rightSide.castShadow = true;
+        group.add(rightSide);
+        
+        const topGeometry = new THREE.BoxGeometry(item.width, item.height * 0.05, item.depth);
+        const top = new THREE.Mesh(topGeometry, shelfMaterial);
+        top.position.y = item.height - item.height * 0.025;
+        top.castShadow = true;
+        group.add(top);
+        
+        const bottomGeometry = new THREE.BoxGeometry(item.width, item.height * 0.08, item.depth);
+        const bottom = new THREE.Mesh(bottomGeometry, shelfMaterial);
+        bottom.position.y = item.height * 0.04;
+        bottom.castShadow = true;
+        bottom.receiveShadow = true;
+        group.add(bottom);
+        
+        const shelfGeometry = new THREE.BoxGeometry(item.width * 0.9, item.height * 0.03, item.depth * 0.9);
+        const shelfCount = 4;
+        const shelfSpacing = (item.height * 0.8) / (shelfCount + 1);
+        
+        for (let i = 1; i <= shelfCount; i++) {
+            const shelf = new THREE.Mesh(shelfGeometry, shelfMaterial);
+            shelf.position.y = item.height * 0.1 + i * shelfSpacing;
+            shelf.castShadow = true;
+            group.add(shelf);
+        }
+        
+        const bookColors = [0x8B4513, 0x4169E1, 0x228B22, 0x8B0000, 0xDAA520, 0x4B0082];
+        
+        for (let shelfIdx = 0; shelfIdx < shelfCount; shelfIdx++) {
+            const shelfY = item.height * 0.1 + (shelfIdx + 1) * shelfSpacing;
+            const bookCount = Math.floor(Math.random() * 4) + 3;
+            
+            for (let b = 0; b < bookCount; b++) {
+                const bookWidth = item.width * 0.08;
+                const bookHeight = item.height * 0.15 + Math.random() * 0.05;
+                const bookDepth = item.depth * 0.5 + Math.random() * 0.2;
+                
+                const bookMaterial = new THREE.MeshStandardMaterial({
+                    color: bookColors[Math.floor(Math.random() * bookColors.length)],
                     roughness: 0.8
                 });
-                const pot = new THREE.Mesh(potGeometry, potMaterial);
-                pot.position.y = item.height * 0.15;
-                plantGroup.add(pot);
-
-                const foliageGeometry = new THREE.SphereGeometry(item.width * 0.5, 8, 6);
-                const foliageMaterial = new THREE.MeshStandardMaterial({
-                    color: item.color,
-                    roughness: 0.9
-                });
-                const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
-                foliage.position.y = item.height * 0.3 + item.width * 0.5;
-                plantGroup.add(foliage);
-
-                plantGroup.position.set(item.x + item.width / 2, 0, item.z + item.depth / 2);
-                plantGroup.castShadow = true;
-                plantGroup.userData = { type: 'furniture', name: item.name };
-                return plantGroup;
-            case 'mirror':
-                const mirrorGroup = new THREE.Group();
-                const frameGeometry = new THREE.BoxGeometry(item.width + 0.1, item.height + 0.1, 0.1);
-                const frameMaterial = new THREE.MeshStandardMaterial({
-                    color: item.color,
-                    roughness: 0.5,
-                    metalness: 0.5
-                });
-                const frame = new THREE.Mesh(frameGeometry, frameMaterial);
-                mirrorGroup.add(frame);
-
-                const mirrorGeometry = new THREE.PlaneGeometry(item.width, item.height);
-                const mirrorMaterial = new THREE.MeshStandardMaterial({
-                    color: 0xffffff,
-                    roughness: 0.1,
-                    metalness: 0.9
-                });
-                const mirror = new THREE.Mesh(mirrorGeometry, mirrorMaterial);
-                mirror.position.z = 0.06;
-                mirrorGroup.add(mirror);
-
-                mirrorGroup.position.set(item.x + item.width / 2, item.height / 2, item.z);
-                mirrorGroup.castShadow = true;
-                mirrorGroup.userData = { type: 'furniture', name: item.name };
-                return mirrorGroup;
-            default:
-                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                
+                const bookGeometry = new THREE.BoxGeometry(bookWidth, bookHeight, bookDepth);
+                const book = new THREE.Mesh(bookGeometry, bookMaterial);
+                book.position.set(
+                    -item.width * 0.3 + b * (item.width * 0.8) / bookCount,
+                    shelfY + bookHeight / 2,
+                    (Math.random() - 0.5) * item.depth * 0.2
+                );
+                book.castShadow = true;
+                group.add(book);
+            }
         }
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
 
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.position.set(
-            item.x + item.width / 2,
-            item.height / 2,
-            item.z + item.depth / 2
-        );
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        mesh.userData = { type: 'furniture', name: item.name };
+    create3DCabinet(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const cabinetMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.7
+        });
+        
+        const bodyGeometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+        const body = new THREE.Mesh(bodyGeometry, cabinetMaterial);
+        body.position.y = item.height / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        
+        const topMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.9),
+            roughness: 0.6
+        });
+        
+        const topGeometry = new THREE.BoxGeometry(item.width * 1.05, item.height * 0.08, item.depth * 1.05);
+        const top = new THREE.Mesh(topGeometry, topMaterial);
+        top.position.y = item.height - item.height * 0.04;
+        top.castShadow = true;
+        group.add(top);
+        
+        const drawerMaterial = new THREE.MeshStandardMaterial({
+            color: color.clone().multiplyScalar(0.95),
+            roughness: 0.8
+        });
+        
+        const drawerCount = 3;
+        const drawerHeight = (item.height * 0.85) / drawerCount;
+        
+        for (let i = 0; i < drawerCount; i++) {
+            const drawerGeometry = new THREE.BoxGeometry(item.width * 0.95, drawerHeight * 0.9, item.depth * 0.4);
+            const drawer = new THREE.Mesh(drawerGeometry, drawerMaterial);
+            drawer.position.set(0, drawerHeight * i + drawerHeight / 2 + item.height * 0.05, item.depth * 0.2);
+            drawer.castShadow = true;
+            group.add(drawer);
+            
+            const handleMaterial = new THREE.MeshStandardMaterial({
+                color: 0x888888,
+                roughness: 0.5,
+                metalness: 0.5
+            });
+            
+            const handleGeometry = new THREE.BoxGeometry(item.width * 0.2, 0.05, 0.05);
+            const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+            handle.position.set(0, drawerHeight * i + drawerHeight / 2 + item.height * 0.05, item.depth * 0.45);
+            handle.castShadow = true;
+            group.add(handle);
+        }
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
 
-        return mesh;
+    create3DRefrigerator(item, centerX, centerZ) {
+        const group = new THREE.Group();
+        
+        const fridgeMaterial = new THREE.MeshStandardMaterial({
+            color: 0xe8e8e8,
+            roughness: 0.4,
+            metalness: 0.3
+        });
+        
+        const bodyGeometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+        const body = new THREE.Mesh(bodyGeometry, fridgeMaterial);
+        body.position.y = item.height / 2;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+        
+        const doorMaterial = new THREE.MeshStandardMaterial({
+            color: 0xf0f0f0,
+            roughness: 0.3,
+            metalness: 0.4
+        });
+        
+        const upperDoorHeight = item.height * 0.35;
+        const upperDoorGeometry = new THREE.BoxGeometry(item.width * 0.95, upperDoorHeight, item.depth * 0.1);
+        const upperDoor = new THREE.Mesh(upperDoorGeometry, doorMaterial);
+        upperDoor.position.y = item.height * 0.675;
+        upperDoor.position.z = item.depth / 2 + item.depth * 0.05;
+        upperDoor.castShadow = true;
+        group.add(upperDoor);
+        
+        const lowerDoorHeight = item.height * 0.55;
+        const lowerDoorGeometry = new THREE.BoxGeometry(item.width * 0.95, lowerDoorHeight, item.depth * 0.1);
+        const lowerDoor = new THREE.Mesh(lowerDoorGeometry, doorMaterial);
+        lowerDoor.position.y = lowerDoorHeight / 2;
+        lowerDoor.position.z = item.depth / 2 + item.depth * 0.05;
+        lowerDoor.castShadow = true;
+        group.add(lowerDoor);
+        
+        const handleMaterial = new THREE.MeshStandardMaterial({
+            color: 0xaaaaaa,
+            roughness: 0.3,
+            metalness: 0.6
+        });
+        
+        const handleWidth = item.width * 0.08;
+        const handleHeight = item.height * 0.02;
+        const handleDepth = item.depth * 0.08;
+        const handleGeometry = new THREE.BoxGeometry(handleWidth, handleHeight, handleDepth);
+        
+        const upperHandle = new THREE.Mesh(handleGeometry, handleMaterial);
+        upperHandle.position.set(-item.width * 0.35, item.height * 0.675, item.depth / 2 + item.depth * 0.1);
+        upperHandle.castShadow = true;
+        group.add(upperHandle);
+        
+        const lowerHandle = new THREE.Mesh(handleGeometry, handleMaterial);
+        lowerHandle.position.set(-item.width * 0.35, lowerDoorHeight / 2, item.depth / 2 + item.depth * 0.1);
+        lowerHandle.castShadow = true;
+        group.add(lowerHandle);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DBathtub(item, centerX, centerZ) {
+        const group = new THREE.Group();
+        
+        const tubMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        
+        const outerGeometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+        const outer = new THREE.Mesh(outerGeometry, tubMaterial);
+        outer.position.y = item.height / 2;
+        outer.castShadow = true;
+        outer.receiveShadow = true;
+        group.add(outer);
+        
+        const innerMaterial = new THREE.MeshStandardMaterial({
+            color: 0xe8e8e8,
+            roughness: 0.2,
+            metalness: 0.1
+        });
+        
+        const innerGeometry = new THREE.BoxGeometry(item.width * 0.85, item.height * 0.5, item.depth * 0.85);
+        const inner = new THREE.Mesh(innerGeometry, innerMaterial);
+        inner.position.y = item.height * 0.35;
+        group.add(inner);
+        
+        const rimMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        
+        const rimWidth = (item.width - item.width * 0.85) / 2;
+        const rimDepth = (item.depth - item.depth * 0.85) / 2;
+        const rimHeight = item.height * 0.2;
+        
+        const rimFrontGeometry = new THREE.BoxGeometry(item.width, rimHeight, rimDepth);
+        const rimFront = new THREE.Mesh(rimFrontGeometry, rimMaterial);
+        rimFront.position.set(0, item.height - rimHeight / 2, item.depth * 0.425);
+        rimFront.castShadow = true;
+        group.add(rimFront);
+        
+        const rimBackGeometry = new THREE.BoxGeometry(item.width, rimHeight, rimDepth);
+        const rimBack = new THREE.Mesh(rimBackGeometry, rimMaterial);
+        rimBack.position.set(0, item.height - rimHeight / 2, -item.depth * 0.425);
+        rimBack.castShadow = true;
+        group.add(rimBack);
+        
+        const rimLeftGeometry = new THREE.BoxGeometry(rimWidth, rimHeight, item.depth * 0.85);
+        const rimLeft = new THREE.Mesh(rimLeftGeometry, rimMaterial);
+        rimLeft.position.set(-item.width * 0.425, item.height - rimHeight / 2, 0);
+        rimLeft.castShadow = true;
+        group.add(rimLeft);
+        
+        const rimRightGeometry = new THREE.BoxGeometry(rimWidth, rimHeight, item.depth * 0.85);
+        const rimRight = new THREE.Mesh(rimRightGeometry, rimMaterial);
+        rimRight.position.set(item.width * 0.425, item.height - rimHeight / 2, 0);
+        rimRight.castShadow = true;
+        group.add(rimRight);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DToilet(item, centerX, centerZ) {
+        const group = new THREE.Group();
+        
+        const toiletMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        
+        const tankGeometry = new THREE.BoxGeometry(item.width * 0.6, item.height * 0.6, item.depth * 0.4);
+        const tank = new THREE.Mesh(tankGeometry, toiletMaterial);
+        tank.position.y = item.height * 0.7;
+        tank.position.z = -item.depth * 0.3;
+        tank.castShadow = true;
+        group.add(tank);
+        
+        const seatMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        
+        const seatGeometry = new THREE.CylinderGeometry(item.width * 0.35, item.width * 0.35, item.height * 0.3, 16);
+        const seat = new THREE.Mesh(seatGeometry, seatMaterial);
+        seat.position.y = item.height * 0.25;
+        seat.castShadow = true;
+        group.add(seat);
+        
+        const baseGeometry = new THREE.BoxGeometry(item.width * 0.4, item.height * 0.2, item.depth * 0.4);
+        const base = new THREE.Mesh(baseGeometry, toiletMaterial);
+        base.position.y = item.height * 0.1;
+        base.position.z = item.depth * 0.1;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+        
+        const lidMaterial = new THREE.MeshStandardMaterial({
+            color: 0xf5f5f5,
+            roughness: 0.4
+        });
+        
+        const lidGeometry = new THREE.CylinderGeometry(item.width * 0.38, item.width * 0.38, item.height * 0.05, 16);
+        const lid = new THREE.Mesh(lidGeometry, lidMaterial);
+        lid.position.y = item.height * 0.42;
+        lid.castShadow = true;
+        group.add(lid);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DSink(item, centerX, centerZ) {
+        const group = new THREE.Group();
+        
+        const counterMaterial = new THREE.MeshStandardMaterial({
+            color: 0xdddddd,
+            roughness: 0.5,
+            metalness: 0.2
+        });
+        
+        const counterGeometry = new THREE.BoxGeometry(item.width, item.height * 0.15, item.depth);
+        const counter = new THREE.Mesh(counterGeometry, counterMaterial);
+        counter.position.y = item.height - item.height * 0.075;
+        counter.castShadow = true;
+        counter.receiveShadow = true;
+        group.add(counter);
+        
+        const sinkMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        
+        const sinkWidth = item.width * 0.5;
+        const sinkDepth = item.depth * 0.5;
+        const sinkHeight = item.height * 0.3;
+        
+        const sinkOuterGeometry = new THREE.BoxGeometry(sinkWidth, sinkHeight, sinkDepth);
+        const sinkOuter = new THREE.Mesh(sinkOuterGeometry, sinkMaterial);
+        sinkOuter.position.y = item.height * 0.4;
+        sinkOuter.castShadow = true;
+        group.add(sinkOuter);
+        
+        const sinkInnerGeometry = new THREE.BoxGeometry(sinkWidth * 0.85, sinkHeight * 0.7, sinkDepth * 0.85);
+        const sinkInnerMaterial = new THREE.MeshStandardMaterial({
+            color: 0xe8e8e8,
+            roughness: 0.2
+        });
+        const sinkInner = new THREE.Mesh(sinkInnerGeometry, sinkInnerMaterial);
+        sinkInner.position.y = item.height * 0.35;
+        group.add(sinkInner);
+        
+        const faucetMaterial = new THREE.MeshStandardMaterial({
+            color: 0xcccccc,
+            roughness: 0.3,
+            metalness: 0.7
+        });
+        
+        const faucetBaseGeometry = new THREE.CylinderGeometry(item.width * 0.04, item.width * 0.05, item.height * 0.08, 8);
+        const faucetBase = new THREE.Mesh(faucetBaseGeometry, faucetMaterial);
+        faucetBase.position.y = item.height - item.height * 0.04;
+        faucetBase.position.z = -sinkDepth / 2;
+        faucetBase.castShadow = true;
+        group.add(faucetBase);
+        
+        const faucetNeckGeometry = new THREE.CylinderGeometry(item.width * 0.02, item.width * 0.04, item.height * 0.15, 8);
+        const faucetNeck = new THREE.Mesh(faucetNeckGeometry, faucetMaterial);
+        faucetNeck.position.y = item.height + item.height * 0.035;
+        faucetNeck.position.z = -sinkDepth / 2;
+        faucetNeck.castShadow = true;
+        group.add(faucetNeck);
+        
+        const baseMaterial = new THREE.MeshStandardMaterial({
+            color: 0xaaaaaa,
+            roughness: 0.6
+        });
+        
+        const baseGeometry = new THREE.BoxGeometry(item.width * 0.9, item.height * 0.85, item.depth * 0.5);
+        const base = new THREE.Mesh(baseGeometry, baseMaterial);
+        base.position.y = item.height * 0.425;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+        
+        const doorMaterial = new THREE.MeshStandardMaterial({
+            color: 0x999999,
+            roughness: 0.6
+        });
+        
+        const doorGeometry = new THREE.BoxGeometry(item.width * 0.44, item.height * 0.75, item.depth * 0.1);
+        
+        const leftDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+        leftDoor.position.set(-item.width * 0.23, item.height * 0.425, item.depth * 0.25);
+        leftDoor.castShadow = true;
+        group.add(leftDoor);
+        
+        const rightDoor = new THREE.Mesh(doorGeometry, doorMaterial);
+        rightDoor.position.set(item.width * 0.23, item.height * 0.425, item.depth * 0.25);
+        rightDoor.castShadow = true;
+        group.add(rightDoor);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DCounter(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const counterMaterial = new THREE.MeshStandardMaterial({
+            color: 0xeeeeee,
+            roughness: 0.3,
+            metalness: 0.2
+        });
+        
+        const topGeometry = new THREE.BoxGeometry(item.width, item.height * 0.1, item.depth);
+        const top = new THREE.Mesh(topGeometry, counterMaterial);
+        top.position.y = item.height - item.height * 0.05;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        group.add(top);
+        
+        const baseMaterial = new THREE.MeshStandardMaterial({
+            color: 0xcccccc,
+            roughness: 0.6
+        });
+        
+        const baseGeometry = new THREE.BoxGeometry(item.width, item.height * 0.9, item.depth);
+        const base = new THREE.Mesh(baseGeometry, baseMaterial);
+        base.position.y = item.height * 0.45;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        group.add(base);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DPlant(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const potMaterial = new THREE.MeshStandardMaterial({
+            color: 0x8B4513,
+            roughness: 0.8
+        });
+        
+        const potTopRadius = item.width * 0.3;
+        const potBottomRadius = item.width * 0.25;
+        const potHeight = item.height * 0.3;
+        const potGeometry = new THREE.CylinderGeometry(potTopRadius, potBottomRadius, potHeight, 16);
+        const pot = new THREE.Mesh(potGeometry, potMaterial);
+        pot.position.y = potHeight / 2;
+        pot.castShadow = true;
+        group.add(pot);
+        
+        const soilMaterial = new THREE.MeshStandardMaterial({
+            color: 0x3d2817,
+            roughness: 0.9
+        });
+        
+        const soilGeometry = new THREE.CylinderGeometry(potTopRadius * 0.9, potTopRadius * 0.9, potHeight * 0.2, 16);
+        const soil = new THREE.Mesh(soilGeometry, soilMaterial);
+        soil.position.y = potHeight * 0.6;
+        group.add(soil);
+        
+        const foliageMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.8
+        });
+        
+        const foliageCount = 5;
+        const foliageBaseY = potHeight;
+        
+        for (let i = 0; i < foliageCount; i++) {
+            const foliageSize = item.width * (0.2 + Math.random() * 0.15);
+            const foliageGeometry = new THREE.SphereGeometry(foliageSize, 8, 6);
+            const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
+            
+            const angle = (i / foliageCount) * Math.PI * 2;
+            const radius = item.width * (0.1 + Math.random() * 0.1);
+            
+            foliage.position.set(
+                Math.cos(angle) * radius,
+                foliageBaseY + foliageSize + Math.random() * item.height * 0.3,
+                Math.sin(angle) * radius
+            );
+            foliage.castShadow = true;
+            group.add(foliage);
+        }
+        
+        const stemMaterial = new THREE.MeshStandardMaterial({
+            color: 0x228B22,
+            roughness: 0.8
+        });
+        
+        for (let i = 0; i < 3; i++) {
+            const stemHeight = item.height * (0.4 + Math.random() * 0.3);
+            const stemGeometry = new THREE.CylinderGeometry(item.width * 0.03, item.width * 0.02, stemHeight, 6);
+            const stem = new THREE.Mesh(stemGeometry, stemMaterial);
+            stem.position.set(
+                (Math.random() - 0.5) * item.width * 0.2,
+                potHeight + stemHeight / 2,
+                (Math.random() - 0.5) * item.width * 0.2
+            );
+            stem.castShadow = true;
+            group.add(stem);
+        }
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
+    }
+
+    create3DMirror(item, centerX, centerZ, color) {
+        const group = new THREE.Group();
+        
+        const frameMaterial = new THREE.MeshStandardMaterial({
+            color: color,
+            roughness: 0.5,
+            metalness: 0.5
+        });
+        
+        const frameWidth = item.width * 0.08;
+        const frameThickness = item.depth * 0.2;
+        
+        const frameTopGeometry = new THREE.BoxGeometry(item.width, frameWidth, frameThickness);
+        const frameTop = new THREE.Mesh(frameTopGeometry, frameMaterial);
+        frameTop.position.y = item.height - frameWidth / 2;
+        frameTop.castShadow = true;
+        group.add(frameTop);
+        
+        const frameBottomGeometry = new THREE.BoxGeometry(item.width, frameWidth, frameThickness);
+        const frameBottom = new THREE.Mesh(frameBottomGeometry, frameMaterial);
+        frameBottom.position.y = frameWidth / 2;
+        frameBottom.castShadow = true;
+        group.add(frameBottom);
+        
+        const frameLeftGeometry = new THREE.BoxGeometry(frameWidth, item.height - frameWidth * 2, frameThickness);
+        const frameLeft = new THREE.Mesh(frameLeftGeometry, frameMaterial);
+        frameLeft.position.set(-item.width / 2 + frameWidth / 2, item.height / 2, 0);
+        frameLeft.castShadow = true;
+        group.add(frameLeft);
+        
+        const frameRightGeometry = new THREE.BoxGeometry(frameWidth, item.height - frameWidth * 2, frameThickness);
+        const frameRight = new THREE.Mesh(frameRightGeometry, frameMaterial);
+        frameRight.position.set(item.width / 2 - frameWidth / 2, item.height / 2, 0);
+        frameRight.castShadow = true;
+        group.add(frameRight);
+        
+        const mirrorMaterial = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 0.1,
+            metalness: 0.9
+        });
+        
+        const mirrorGeometry = new THREE.PlaneGeometry(item.width - frameWidth * 2, item.height - frameWidth * 2);
+        const mirror = new THREE.Mesh(mirrorGeometry, mirrorMaterial);
+        mirror.position.y = item.height / 2;
+        mirror.position.z = frameThickness / 2;
+        mirror.castShadow = true;
+        group.add(mirror);
+        
+        group.position.set(centerX, 0, centerZ);
+        group.userData = { type: 'furniture', name: item.name };
+        return group;
     }
 
     add3DFloor() {

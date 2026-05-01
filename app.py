@@ -823,17 +823,52 @@ def get_3d_view():
         
         scale_factor = 0.1
         
-        for room in floorplan.get('rooms', []):
+        rooms = floorplan.get('rooms', [])
+        
+        if not rooms:
+            return jsonify({
+                'success': False,
+                'error': '没有房间数据'
+            })
+        
+        min_x = float('inf')
+        max_x = float('-inf')
+        min_y = float('inf')
+        max_y = float('-inf')
+        
+        for room in rooms:
+            rx = room.get('x', 0)
+            ry = room.get('y', 0)
+            rw = room.get('width', 0)
+            rh = room.get('height', 0)
+            
+            min_x = min(min_x, rx)
+            max_x = max(max_x, rx + rw)
+            min_y = min(min_y, ry)
+            max_y = max(max_y, ry + rh)
+        
+        center_x_2d = (min_x + max_x) / 2
+        center_y_2d = (min_y + max_y) / 2
+        
+        for room in rooms:
+            rx = room.get('x', 0)
+            ry = room.get('y', 0)
+            rw = room.get('width', 0)
+            rh = room.get('height', 0)
+            
+            centered_x = (rx - center_x_2d) * scale_factor
+            centered_z = (ry - center_y_2d) * scale_factor
+            
             room_3d_data.append({
                 'id': room.get('type', 'room'),
                 'name': room.get('name', '房间'),
                 'type': room.get('type', 'living'),
-                'x': room.get('x', 0) * scale_factor,
+                'x': centered_x,
                 'y': 0,
-                'z': room.get('y', 0) * scale_factor,
-                'width': room.get('width', 0) * scale_factor,
+                'z': centered_z,
+                'width': rw * scale_factor,
                 'height': 2.5,
-                'depth': room.get('height', 0) * scale_factor,
+                'depth': rh * scale_factor,
                 'color': get_room_color_hex(room.get('type', 'living'))
             })
         
@@ -868,17 +903,25 @@ def get_3d_view():
                 'color': '#888888'
             })
             
+            fx = item.get('x', 0)
+            fy = item.get('y', 0)
+            fw = item.get('width', 0)
+            fh = item.get('height', 0)
+            
+            centered_x = (fx - center_x_2d) * scale_factor
+            centered_z = (fy - center_y_2d) * scale_factor
+            
             furniture_3d_data.append({
                 'uid': item.get('uid', 0),
                 'id': furniture_id,
                 'name': item.get('name', '家具'),
                 'type': furniture_info.get('type', 'box'),
-                'x': item.get('x', 0) * scale_factor,
+                'x': centered_x,
                 'y': 0,
-                'z': item.get('y', 0) * scale_factor,
-                'width': item.get('width', 0) * scale_factor,
+                'z': centered_z,
+                'width': fw * scale_factor,
                 'height': furniture_info.get('height', 0.8),
-                'depth': item.get('height', 0) * scale_factor,
+                'depth': fh * scale_factor,
                 'color': item.get('color', furniture_info.get('color', '#888888')),
                 'shape': item.get('shape', 'rectangle')
             })
@@ -891,6 +934,8 @@ def get_3d_view():
         })
     except Exception as e:
         print(f"生成3D视图数据出错: {e}")
+        import traceback
+        traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)})
 
 def get_room_color_hex(room_type):
