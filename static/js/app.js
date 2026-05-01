@@ -39,6 +39,10 @@ class RoomDesigner {
         this.deleteZone = null;
         this.isOverDeleteZone = false;
         
+        this.pendingFurnitureData = null;
+        this.pendingFurnitureX = 0;
+        this.pendingFurnitureY = 0;
+        
         this.init();
     }
 
@@ -515,11 +519,11 @@ class RoomDesigner {
                 };
             }
             
-            this.placeFurniture({
-                ...this.draggedFurniture,
-                x: x,
-                y: y
-            });
+            this.pendingFurnitureData = { ...this.draggedFurniture };
+            this.pendingFurnitureX = x;
+            this.pendingFurnitureY = y;
+            
+            this.showFurnitureModal(null, true, this.pendingFurnitureData);
         }
         
         this.draggedFurniture = null;
@@ -844,7 +848,28 @@ class RoomDesigner {
         const newColor = originalItem.availableColors[this.selectedColorIndex];
         const newShape = originalItem.availableShapes[this.selectedShapeIndex];
         
-        if (this.selectedFurniture !== null) {
+        if (this.pendingFurnitureData !== null) {
+            const scaleSlider = document.getElementById('scaleSlider');
+            let newScale = 1.0;
+            if (scaleSlider) {
+                newScale = parseInt(scaleSlider.value) / 100;
+            }
+            
+            this.placeFurniture({
+                ...this.pendingFurnitureData,
+                color: newColor,
+                shape: newShape,
+                width: Math.round(this.pendingFurnitureData.originalWidth * newScale),
+                height: Math.round(this.pendingFurnitureData.originalHeight * newScale),
+                scaleFactor: newScale,
+                x: this.pendingFurnitureX,
+                y: this.pendingFurnitureY
+            });
+            
+            this.pendingFurnitureData = null;
+            this.pendingFurnitureX = 0;
+            this.pendingFurnitureY = 0;
+        } else if (this.selectedFurniture !== null) {
             this.placedFurniture[this.selectedFurniture].color = newColor;
             
             if (newShape) {
@@ -879,6 +904,12 @@ class RoomDesigner {
         document.getElementById('furnitureModal').style.display = 'none';
         this.selectedFurniture = null;
         this.currentFurnitureData = null;
+        
+        if (this.pendingFurnitureData !== null) {
+            this.pendingFurnitureData = null;
+            this.pendingFurnitureX = 0;
+            this.pendingFurnitureY = 0;
+        }
     }
 
     removePlacedFurniture(index) {
