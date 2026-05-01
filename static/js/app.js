@@ -622,11 +622,6 @@ class RoomDesigner {
                 this.startDragPlaced(e, index);
             });
             
-            div.addEventListener('dblclick', (e) => {
-                e.stopPropagation();
-                this.removePlacedFurniture(index);
-            });
-            
             this.placedFurnitureContainer.appendChild(div);
         });
     }
