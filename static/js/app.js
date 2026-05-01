@@ -1648,18 +1648,40 @@ class RoomDesigner {
         const canvas = this.view3D.renderer?.domElement;
         if (!canvas) return;
 
+        this.view3D.dragThreshold = 5;
+        this.view3D.isPreselecting = false;
+        this.view3D.preselectedFurniture = null;
+        this.view3D.clickStartX = 0;
+        this.view3D.clickStartY = 0;
+
         canvas.addEventListener('mousedown', (e) => {
-            if (this.view3D.selectedFurniture) {
-                this.view3D.isMovingFurniture = true;
-                this.view3D.movingFurniture = this.view3D.selectedFurniture;
+            if (e.button !== 0) {
+                if (e.button === 1 || e.button === 2) {
+                    this.view3D.isPanning = true;
+                    this.view3D.previousMousePosition = {
+                        x: e.clientX,
+                        y: e.clientY
+                    };
+                }
+                return;
             }
-            
-            if (e.button === 0 && !this.view3D.isMovingFurniture) {
+
+            this.view3D.clickStartX = e.clientX;
+            this.view3D.clickStartY = e.clientY;
+
+            const hitFurniture = this.getFurnitureAtMousePosition(e);
+
+            if (hitFurniture) {
+                this.view3D.isPreselecting = true;
+                this.view3D.preselectedFurniture = hitFurniture;
+                this.view3D.isDragging = false;
+                this.view3D.isMovingFurniture = false;
+            } else {
                 this.view3D.isDragging = true;
-            } else if (e.button === 1 || e.button === 2) {
-                this.view3D.isPanning = true;
+                this.view3D.isPreselecting = false;
+                this.view3D.preselectedFurniture = null;
             }
-            
+
             this.view3D.previousMousePosition = {
                 x: e.clientX,
                 y: e.clientY
@@ -1675,13 +1697,32 @@ class RoomDesigner {
                 };
                 return;
             }
+
+            const deltaX = e.clientX - this.view3D.clickStartX;
+            const deltaY = e.clientY - this.view3D.clickStartY;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+            if (this.view3D.isPreselecting && this.view3D.preselectedFurniture) {
+                if (distance > this.view3D.dragThreshold) {
+                    const uid = this.view3D.preselectedFurniture.uid;
+                    
+                    if (!this.view3D.selectedFurniture || this.view3D.selectedFurniture.uid !== uid) {
+                        this.selectFurnitureByUid(uid);
+                    }
+                    
+                    this.view3D.isMovingFurniture = true;
+                    this.view3D.movingFurniture = this.view3D.selectedFurniture;
+                    this.view3D.isPreselecting = false;
+                }
+                return;
+            }
             
             if (this.view3D.isDragging) {
-                const deltaX = e.clientX - this.view3D.previousMousePosition.x;
-                const deltaY = e.clientY - this.view3D.previousMousePosition.y;
+                const deltaXMove = e.clientX - this.view3D.previousMousePosition.x;
+                const deltaYMove = e.clientY - this.view3D.previousMousePosition.y;
 
-                this.view3D.cameraRotationY += deltaX * 0.01;
-                this.view3D.cameraRotationX += deltaY * 0.01;
+                this.view3D.cameraRotationY += deltaXMove * 0.01;
+                this.view3D.cameraRotationX += deltaYMove * 0.01;
 
                 this.view3D.cameraRotationX = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, this.view3D.cameraRotationX));
 
@@ -1692,11 +1733,11 @@ class RoomDesigner {
                     y: e.clientY
                 };
             } else if (this.view3D.isPanning) {
-                const deltaX = e.clientX - this.view3D.previousMousePosition.x;
-                const deltaY = e.clientY - this.view3D.previousMousePosition.y;
+                const deltaXMove = e.clientX - this.view3D.previousMousePosition.x;
+                const deltaYMove = e.clientY - this.view3D.previousMousePosition.y;
 
-                this.moveCamera('right', deltaX * 0.01);
-                this.moveCamera('down', deltaY * 0.01);
+                this.moveCamera('right', deltaXMove * 0.01);
+                this.moveCamera('down', deltaYMove * 0.01);
 
                 this.view3D.previousMousePosition = {
                     x: e.clientX,
@@ -1706,21 +1747,39 @@ class RoomDesigner {
         });
 
         canvas.addEventListener('mouseup', (e) => {
-            if (!this.view3D.isDragging && !this.view3D.isPanning && !this.view3D.isMovingFurniture) {
+            const deltaX = e.clientX - this.view3D.clickStartX;
+            const deltaY = e.clientY - this.view3D.clickStartY;
+            const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+
+            if (this.view3D.isPreselecting && this.view3D.preselectedFurniture && distance <= this.view3D.dragThreshold) {
+                const uid = this.view3D.preselectedFurniture.uid;
+                
+                if (this.view3D.selectedFurniture && this.view3D.selectedFurniture.uid === uid) {
+                    this.deselect3DFurniture();
+                } else {
+                    this.selectFurnitureByUid(uid);
+                }
+            } else if (!this.view3D.isDragging && !this.view3D.isPanning && !this.view3D.isMovingFurniture && !this.view3D.isPreselecting) {
                 this.select3DFurniture(e);
+            } else if (distance <= this.view3D.dragThreshold && !this.view3D.isPreselecting && !this.view3D.isMovingFurniture) {
+                this.deselect3DFurniture();
             }
             
             this.view3D.isDragging = false;
             this.view3D.isPanning = false;
             this.view3D.isMovingFurniture = false;
+            this.view3D.isPreselecting = false;
             this.view3D.movingFurniture = null;
+            this.view3D.preselectedFurniture = null;
         });
 
         canvas.addEventListener('mouseleave', () => {
             this.view3D.isDragging = false;
             this.view3D.isPanning = false;
             this.view3D.isMovingFurniture = false;
+            this.view3D.isPreselecting = false;
             this.view3D.movingFurniture = null;
+            this.view3D.preselectedFurniture = null;
         });
 
         canvas.addEventListener('contextmenu', (e) => {
@@ -1782,6 +1841,47 @@ class RoomDesigner {
                 this.deselect3DFurniture();
                 break;
         }
+    }
+
+    getFurnitureAtMousePosition(e) {
+        const canvas = this.view3D.renderer?.domElement;
+        if (!canvas || !this.view3D.scene || !this.view3D.camera) return null;
+
+        const rect = canvas.getBoundingClientRect();
+        const mouse = new THREE.Vector2(
+            ((e.clientX - rect.left) / rect.width) * 2 - 1,
+            -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(mouse, this.view3D.camera);
+
+        const furnitureMeshes = [];
+        this.view3D.scene.traverse((obj) => {
+            if (obj.userData && obj.userData.type === 'furniture') {
+                furnitureMeshes.push(obj);
+                if (obj.type === 'Group') {
+                    obj.children.forEach(child => {
+                        furnitureMeshes.push(child);
+                    });
+                }
+            }
+        });
+
+        const intersects = raycaster.intersectObjects(furnitureMeshes, true);
+
+        if (intersects.length > 0) {
+            let selectedObj = intersects[0].object;
+            while (selectedObj.parent && !selectedObj.userData.furnitureUid) {
+                selectedObj = selectedObj.parent;
+            }
+            
+            if (selectedObj.userData.furnitureUid) {
+                return { uid: selectedObj.userData.furnitureUid, mesh: selectedObj };
+            }
+        }
+        
+        return null;
     }
 
     select3DFurniture(e) {
