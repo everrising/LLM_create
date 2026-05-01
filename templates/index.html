@@ -199,7 +199,33 @@
                             <label>缩放：</label>
                             <button class="btn btn-secondary btn-sm" id="zoomInBtn">+ 放大</button>
                             <button class="btn btn-secondary btn-sm" id="zoomOutBtn">- 缩小</button>
-                            <button class="btn btn-secondary btn-sm" id="resetViewBtn">重置</button>
+                        </div>
+                        <div class="control-group">
+                            <label>移动：</label>
+                            <div class="move-buttons">
+                                <button class="btn btn-secondary btn-sm" id="moveForwardBtn">↑ 前</button>
+                                <button class="btn btn-secondary btn-sm" id="moveBackwardBtn">↓ 后</button>
+                                <button class="btn btn-secondary btn-sm" id="moveLeftBtn">← 左</button>
+                                <button class="btn btn-secondary btn-sm" id="moveRightBtn">→ 右</button>
+                                <button class="btn btn-secondary btn-sm" id="moveUpBtn">▲ 上</button>
+                                <button class="btn btn-secondary btn-sm" id="moveDownBtn">▼ 下</button>
+                            </div>
+                        </div>
+                        <div class="control-group">
+                            <button class="btn btn-secondary btn-sm" id="resetViewBtn">重置视角</button>
+                        </div>
+                        <div class="control-group" style="font-size: 12px; color: #666;">
+                            <span>提示：按住鼠标左键旋转，右键/中键移动，滚轮缩放，WASD移动</span>
+                        </div>
+                    </div>
+                    <div class="view-3d-furniture-controls" style="display: none;">
+                        <div class="control-group">
+                            <label>选中家具：</label>
+                            <span id="selectedFurnitureName">无</span>
+                        </div>
+                        <div class="control-group">
+                            <button class="btn btn-danger btn-sm" id="deleteFurnitureBtn" disabled>🗑️ 删除选中</button>
+                            <button class="btn btn-secondary btn-sm" id="duplicateFurnitureBtn" disabled>📋 复制</button>
                         </div>
                     </div>
                 </div>
