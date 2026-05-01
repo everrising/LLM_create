@@ -57,13 +57,25 @@
                 </div>
 
                 <div class="section">
+                    <h3>⚙️ 家具适配设置</h3>
+                    <div class="setting-item">
+                        <label class="toggle-label">
+                            <input type="checkbox" id="autoScaleToggle" checked>
+                            <span class="toggle-slider"></span>
+                            <span class="toggle-text">自动适配房间大小</span>
+                        </label>
+                        <p class="setting-desc">开启后，家具会根据放置的房间自动调整尺寸</p>
+                    </div>
+                </div>
+
+                <div class="section">
                     <h3>🔧 操作提示</h3>
                     <ul class="tips">
                         <li>选择预设户型或手动绘制房间</li>
                         <li>从下方家具面板拖拽家具到户型图</li>
-                        <li>点击已放置的家具可更换颜色</li>
-                        <li>双击家具可删除</li>
-                        <li>家具拖走后自动生成新的供再次使用</li>
+                        <li>点击家具候选栏可设置家具属性</li>
+                        <li>拖拽已放置的家具到删除区可删除</li>
+                        <li>家具候选栏始终保留，可多次拖拽使用</li>
                     </ul>
                 </div>
             </div>
@@ -72,6 +84,10 @@
                 <div class="canvas-container">
                     <canvas id="floorplanCanvas" width="950" height="750"></canvas>
                     <div id="placedFurniture" class="placed-furniture"></div>
+                    <div id="deleteZone" class="delete-zone">
+                        <span class="delete-icon">🗑️</span>
+                        <span class="delete-text">拖到此处删除</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -90,14 +106,51 @@
             </div>
         </div>
 
-        <div id="colorPickerModal" class="modal" style="display: none;">
-            <div class="modal-content">
-                <h3>🎨 选择颜色</h3>
-                <div class="color-options" id="colorOptions">
+        <div id="furnitureModal" class="modal" style="display: none;">
+            <div class="modal-content modal-large">
+                <div class="modal-header">
+                    <h3>🎨 家具属性设置</h3>
+                    <span class="modal-close" id="modalCloseBtn">&times;</span>
                 </div>
+                
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h4>🎨 选择颜色</h4>
+                        <div class="color-options" id="colorOptions">
+                        </div>
+                    </div>
+                    
+                    <div class="modal-section">
+                        <h4>📐 选择形状</h4>
+                        <div class="shape-options" id="shapeOptions">
+                        </div>
+                    </div>
+                    
+                    <div class="modal-section" id="scaleOptions">
+                        <h4>🔍 调整尺寸</h4>
+                        <div class="scale-control">
+                            <input type="range" id="scaleSlider" min="30" max="200" value="100">
+                            <span class="scale-value" id="scaleValue">100%</span>
+                        </div>
+                        <p class="setting-desc">拖动滑块调整家具大小 (30% - 200%)</p>
+                    </div>
+                </div>
+                
                 <div class="modal-buttons">
                     <button id="confirmColorBtn" class="btn btn-primary">确定</button>
                     <button id="cancelColorBtn" class="btn btn-secondary">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="colorPickerModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <h3>🎨 选择颜色</h3>
+                <div class="color-options" id="colorOptionsOld">
+                </div>
+                <div class="modal-buttons">
+                    <button class="btn btn-primary">确定</button>
+                    <button class="btn btn-secondary">取消</button>
                 </div>
             </div>
         </div>
