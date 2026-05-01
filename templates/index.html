@@ -5,12 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>智能房间设计程序</title>
     <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
     <div class="app-container">
         <header class="header">
             <h1>🏠 智能房间设计程序</h1>
-            <p>选择户型或自由绘制，然后拖拽家具进行设计</p>
+            <p>选择户型、自由绘制或使用AI生成，然后拖拽家具进行设计</p>
+            <div class="header-controls">
+                <div class="ai-generate-section">
+                    <input type="text" id="aiDescriptionInput" class="input-control ai-input" placeholder="描述您想要的房间布局，例如：一居室，带客厅、卧室、厨房和卫生间">
+                    <button id="aiGenerateBtn" class="btn btn-primary">
+                        <span class="btn-text">🤖 AI生成</span>
+                        <span class="btn-loading" style="display:none;">⏳ 生成中...</span>
+                    </button>
+                </div>
+                <button id="view3DBtn" class="btn btn-secondary">📐 3D视图</button>
+            </div>
         </header>
 
         <div class="main-content">
@@ -151,6 +162,49 @@
                 <div class="modal-buttons">
                     <button class="btn btn-primary">确定</button>
                     <button class="btn btn-secondary">取消</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view3DModal" class="modal" style="display: none;">
+            <div class="modal-content modal-3d">
+                <div class="modal-header">
+                    <h3>📐 3D视图预览</h3>
+                    <span class="modal-close" id="view3DModalClose">&times;</span>
+                </div>
+                <div class="modal-body modal-body-3d">
+                    <div id="view3DContainer" class="view-3d-container">
+                        <div class="view-3d-loading" id="view3DLoading">
+                            <div class="loading-spinner"></div>
+                            <p>正在生成3D视图...</p>
+                        </div>
+                        <canvas id="view3DCanvas" class="view-3d-canvas"></canvas>
+                    </div>
+                    <div class="view-3d-controls">
+                        <div class="control-group">
+                            <label>视角控制：</label>
+                            <div class="view-buttons">
+                                <button class="btn btn-secondary btn-sm" id="viewTopBtn">顶部</button>
+                                <button class="btn btn-secondary btn-sm" id="viewFrontBtn">正面</button>
+                                <button class="btn btn-secondary btn-sm" id="viewLeftBtn">左侧</button>
+                                <button class="btn btn-secondary btn-sm" id="viewFreeBtn">自由</button>
+                            </div>
+                        </div>
+                        <div class="control-group">
+                            <label>旋转：</label>
+                            <button class="btn btn-secondary btn-sm" id="rotateLeftBtn">← 左转</button>
+                            <button class="btn btn-secondary btn-sm" id="rotateRightBtn">右转 →</button>
+                        </div>
+                        <div class="control-group">
+                            <label>缩放：</label>
+                            <button class="btn btn-secondary btn-sm" id="zoomInBtn">+ 放大</button>
+                            <button class="btn btn-secondary btn-sm" id="zoomOutBtn">- 缩小</button>
+                            <button class="btn btn-secondary btn-sm" id="resetViewBtn">重置</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-buttons">
+                    <button id="close3DModalBtn" class="btn btn-secondary">关闭</button>
                 </div>
             </div>
         </div>

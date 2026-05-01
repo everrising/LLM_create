@@ -1,8 +1,332 @@
 from flask import Flask, render_template, jsonify, request
 from flask_cors import CORS
+import os
+import json
+import re
+import random
 
 app = Flask(__name__)
 CORS(app)
+
+OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
+OPENAI_API_BASE = os.environ.get('OPENAI_API_BASE', 'https://api.openai.com/v1')
+
+def call_llm(prompt, system_prompt=None):
+    if not OPENAI_API_KEY:
+        return generate_mock_response(prompt)
+    
+    try:
+        import openai
+        client = openai.OpenAI(api_key=OPENAI_API_KEY, base_url=OPENAI_API_BASE)
+        
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+        
+        response = client.chat.completions.create(
+            model="gpt-3.5-turbo",
+            messages=messages,
+            temperature=0.7,
+            max_tokens=1000
+        )
+        
+        return response.choices[0].message.content
+    except Exception as e:
+        print(f"LLM调用出错: {e}")
+        return generate_mock_response(prompt)
+
+def generate_mock_response(prompt):
+    prompt_lower = prompt.lower()
+    
+    rooms = []
+    furniture = []
+    
+    room_type_map = {
+        '客厅': 'living',
+        '卧室': 'bedroom',
+        '厨房': 'kitchen',
+        '卫生间': 'bathroom',
+        '餐厅': 'dining',
+        '书房': 'study',
+        '主卧': 'bedroom',
+        '次卧': 'bedroom',
+        '厨房': 'kitchen',
+        '浴室': 'bathroom',
+        '洗手间': 'bathroom'
+    }
+    
+    room_types = []
+    for name, type_id in room_type_map.items():
+        if name in prompt:
+            room_types.append(type_id)
+    
+    if not room_types:
+        if '单身公寓' in prompt or 'studio' in prompt_lower:
+            room_types = ['living']
+        elif '一居室' in prompt:
+            room_types = ['living', 'bedroom', 'kitchen', 'bathroom']
+        elif '两居室' in prompt:
+            room_types = ['living', 'dining', 'bedroom', 'bedroom', 'kitchen', 'bathroom']
+        elif '三居室' in prompt:
+            room_types = ['living', 'dining', 'bedroom', 'bedroom', 'study', 'kitchen', 'bathroom', 'bathroom']
+        else:
+            room_types = ['living', 'bedroom', 'kitchen', 'bathroom']
+    
+    total_rooms = len(room_types)
+    canvas_width = 950
+    canvas_height = 750
+    margin = 50
+    
+    cols = 2 if total_rooms > 2 else 1
+    rows = (total_rooms + cols - 1) // cols
+    
+    room_width = (canvas_width - margin * 2 - 20) // cols
+    room_height = (canvas_height - margin * 2 - 20) // rows
+    
+    for i, room_type in enumerate(room_types):
+        col = i % cols
+        row = i // cols
+        
+        room_name_map = {
+            'living': '客厅',
+            'bedroom': '卧室',
+            'kitchen': '厨房',
+            'bathroom': '卫生间',
+            'dining': '餐厅',
+            'study': '书房'
+        }
+        
+        room_name = room_name_map.get(room_type, '房间')
+        if room_type == 'bedroom' and room_types.count('bedroom') > 1:
+            idx = room_types[:i].count('bedroom') + 1
+            room_name = f"{'主' if idx == 1 else '次'}卧室"
+        if room_type == 'bathroom' and room_types.count('bathroom') > 1:
+            idx = room_types[:i].count('bathroom') + 1
+            room_name = f"卫生间{idx}"
+        
+        room = {
+            'type': room_type,
+            'name': room_name,
+            'x': margin + col * (room_width + 10),
+            'y': margin + row * (room_height + 10),
+            'width': room_width,
+            'height': room_height
+        }
+        rooms.append(room)
+    
+    furniture_map = {
+        'living': [
+            {'id': 'sofa', 'name': '沙发', 'x_ratio': 0.1, 'y_ratio': 0.5},
+            {'id': 'coffeetable', 'name': '茶几', 'x_ratio': 0.3, 'y_ratio': 0.5},
+            {'id': 'tvstand', 'name': '电视柜', 'x_ratio': 0.6, 'y_ratio': 0.2}
+        ],
+        'bedroom': [
+            {'id': 'bed', 'name': '双人床', 'x_ratio': 0.3, 'y_ratio': 0.3},
+            {'id': 'wardrobe', 'name': '衣柜', 'x_ratio': 0.1, 'y_ratio': 0.7}
+        ],
+        'kitchen': [
+            {'id': 'kitchencounter', 'name': '厨房操作台', 'x_ratio': 0.2, 'y_ratio': 0.2},
+            {'id': 'refrigerator', 'name': '冰箱', 'x_ratio': 0.7, 'y_ratio': 0.6}
+        ],
+        'bathroom': [
+            {'id': 'bathtub', 'name': '浴缸', 'x_ratio': 0.2, 'y_ratio': 0.2},
+            {'id': 'toilet', 'name': '马桶', 'x_ratio': 0.6, 'y_ratio': 0.5},
+            {'id': 'sink', 'name': '洗手台', 'x_ratio': 0.3, 'y_ratio': 0.7}
+        ],
+        'dining': [
+            {'id': 'diningtable', 'name': '餐桌', 'x_ratio': 0.3, 'y_ratio': 0.3},
+            {'id': 'chair', 'name': '餐椅', 'x_ratio': 0.1, 'y_ratio': 0.5}
+        ],
+        'study': [
+            {'id': 'desk', 'name': '书桌', 'x_ratio': 0.2, 'y_ratio': 0.3},
+            {'id': 'officechair', 'name': '办公椅', 'x_ratio': 0.5, 'y_ratio': 0.4},
+            {'id': 'bookshelf', 'name': '书架', 'x_ratio': 0.7, 'y_ratio': 0.2}
+        ]
+    }
+    
+    uid_counter = 1
+    for room in rooms:
+        room_type = room['type']
+        furniture_list = furniture_map.get(room_type, [])
+        
+        for item in furniture_list:
+            furniture.append({
+                'id': item['id'],
+                'name': item['name'],
+                'x': room['x'] + int(room['width'] * item['x_ratio']),
+                'y': room['y'] + int(room['height'] * item['y_ratio']),
+                'uid': uid_counter,
+                'scaleFactor': 0.8
+            })
+            uid_counter += 1
+    
+    return json.dumps({
+        'success': True,
+        'floorplan': {
+            'id': 'ai_generated',
+            'name': 'AI生成户型',
+            'rooms': rooms
+        },
+        'furniture': furniture
+    }, ensure_ascii=False)
+
+def parse_room_description(text):
+    floorplan = {
+        'id': 'ai_generated',
+        'name': 'AI生成户型',
+        'rooms': []
+    }
+    
+    furniture = []
+    
+    room_patterns = [
+        (r'(\d+)\s*个?\s*(客厅|起居室)', 'living'),
+        (r'(\d+)\s*个?\s*(卧室|卧房)', 'bedroom'),
+        (r'(\d+)\s*个?\s*(厨房)', 'kitchen'),
+        (r'(\d+)\s*个?\s*(卫生间|厕所|洗手间|浴室)', 'bathroom'),
+        (r'(\d+)\s*个?\s*(餐厅)', 'dining'),
+        (r'(\d+)\s*个?\s*(书房|书房)', 'study'),
+    ]
+    
+    room_counts = {}
+    for pattern, room_type in room_patterns:
+        match = re.search(pattern, text)
+        if match:
+            count = int(match.group(1))
+            room_counts[room_type] = count
+    
+    if not room_counts:
+        if '单身公寓' in text or 'studio' in text.lower():
+            room_counts = {'living': 1}
+        elif '一居室' in text or '1室' in text:
+            room_counts = {'living': 1, 'bedroom': 1, 'kitchen': 1, 'bathroom': 1}
+        elif '两居室' in text or '2室' in text:
+            room_counts = {'living': 1, 'bedroom': 2, 'kitchen': 1, 'bathroom': 1, 'dining': 1}
+        elif '三居室' in text or '3室' in text:
+            room_counts = {'living': 1, 'bedroom': 2, 'study': 1, 'kitchen': 1, 'bathroom': 2, 'dining': 1}
+        else:
+            room_counts = {'living': 1, 'bedroom': 1, 'kitchen': 1, 'bathroom': 1}
+    
+    room_name_map = {
+        'living': '客厅',
+        'bedroom': '卧室',
+        'kitchen': '厨房',
+        'bathroom': '卫生间',
+        'dining': '餐厅',
+        'study': '书房'
+    }
+    
+    total_rooms = sum(room_counts.values())
+    canvas_width = 950
+    canvas_height = 750
+    margin = 50
+    
+    cols = min(3, total_rooms)
+    rows = (total_rooms + cols - 1) // cols
+    
+    room_width = (canvas_width - margin * 2 - 20) // cols
+    room_height = (canvas_height - margin * 2 - 20) // rows
+    
+    room_idx = 0
+    for room_type, count in room_counts.items():
+        for i in range(count):
+            col = room_idx % cols
+            row = room_idx // cols
+            
+            base_name = room_name_map.get(room_type, '房间')
+            if count > 1:
+                if room_type == 'bedroom':
+                    name = f"{'主' if i == 0 else '次'}卧室"
+                elif room_type == 'bathroom':
+                    name = f"卫生间{i+1}"
+                else:
+                    name = f"{base_name}{i+1}"
+            else:
+                name = base_name
+            
+            room = {
+                'type': room_type,
+                'name': name,
+                'x': margin + col * (room_width + 10),
+                'y': margin + row * (room_height + 10),
+                'width': room_width,
+                'height': room_height
+            }
+            floorplan['rooms'].append(room)
+            room_idx += 1
+    
+    furniture_map = {
+        'living': [
+            {'id': 'sofa', 'name': '沙发', 'defaultColor': '#8B4513', 'defaultShape': 'rectangle', 'originalWidth': 180, 'originalHeight': 80},
+            {'id': 'coffeetable', 'name': '茶几', 'defaultColor': '#D2691E', 'defaultShape': 'rectangle', 'originalWidth': 120, 'originalHeight': 60},
+            {'id': 'tvstand', 'name': '电视柜', 'defaultColor': '#2F2F2F', 'defaultShape': 'rectangle', 'originalWidth': 200, 'originalHeight': 50},
+            {'id': 'plant', 'name': '绿植', 'defaultColor': '#228B22', 'defaultShape': 'circle', 'originalWidth': 50, 'originalHeight': 50}
+        ],
+        'bedroom': [
+            {'id': 'bed', 'name': '双人床', 'defaultColor': '#4682B4', 'defaultShape': 'rounded', 'originalWidth': 180, 'originalHeight': 200},
+            {'id': 'wardrobe', 'name': '衣柜', 'defaultColor': '#8B4513', 'defaultShape': 'rectangle', 'originalWidth': 120, 'originalHeight': 60},
+            {'id': 'mirror', 'name': '镜子', 'defaultColor': '#C0C0C0', 'defaultShape': 'ellipse', 'originalWidth': 80, 'originalHeight': 60}
+        ],
+        'kitchen': [
+            {'id': 'kitchencounter', 'name': '厨房操作台', 'defaultColor': '#E0E0E0', 'defaultShape': 'rectangle', 'originalWidth': 180, 'originalHeight': 60},
+            {'id': 'refrigerator', 'name': '冰箱', 'defaultColor': '#E0E0E0', 'defaultShape': 'rounded', 'originalWidth': 70, 'originalHeight': 70}
+        ],
+        'bathroom': [
+            {'id': 'bathtub', 'name': '浴缸', 'defaultColor': '#FFFAFA', 'defaultShape': 'ellipse', 'originalWidth': 160, 'originalHeight': 80},
+            {'id': 'toilet', 'name': '马桶', 'defaultColor': '#FFFAFA', 'defaultShape': 'rounded', 'originalWidth': 40, 'originalHeight': 70},
+            {'id': 'sink', 'name': '洗手台', 'defaultColor': '#E0E0E0', 'defaultShape': 'rounded', 'originalWidth': 90, 'originalHeight': 50}
+        ],
+        'dining': [
+            {'id': 'diningtable', 'name': '餐桌', 'defaultColor': '#D2691E', 'defaultShape': 'rectangle', 'originalWidth': 140, 'originalHeight': 80},
+            {'id': 'chair', 'name': '餐椅', 'defaultColor': '#8B4513', 'defaultShape': 'rounded', 'originalWidth': 45, 'originalHeight': 45}
+        ],
+        'study': [
+            {'id': 'desk', 'name': '书桌', 'defaultColor': '#8B4513', 'defaultShape': 'rectangle', 'originalWidth': 120, 'originalHeight': 60},
+            {'id': 'officechair', 'name': '办公椅', 'defaultColor': '#2F4F4F', 'defaultShape': 'circle', 'originalWidth': 55, 'originalHeight': 55},
+            {'id': 'bookshelf', 'name': '书架', 'defaultColor': '#8B4513', 'defaultShape': 'rectangle', 'originalWidth': 80, 'originalHeight': 30}
+        ]
+    }
+    
+    uid_counter = 1
+    for room in floorplan['rooms']:
+        room_type = room['type']
+        furniture_list = furniture_map.get(room_type, [])
+        
+        positions = [
+            (0.15, 0.2), (0.5, 0.2), (0.15, 0.6), (0.5, 0.6)
+        ]
+        
+        for i, item in enumerate(furniture_list):
+            if i >= len(positions):
+                break
+            x_ratio, y_ratio = positions[i]
+            
+            scale = 0.7
+            width = int(item['originalWidth'] * scale)
+            height = int(item['originalHeight'] * scale)
+            
+            furniture.append({
+                'uid': uid_counter,
+                'id': item['id'],
+                'name': item['name'],
+                'x': room['x'] + int(room['width'] * x_ratio),
+                'y': room['y'] + int(room['height'] * y_ratio),
+                'width': width,
+                'height': height,
+                'color': item['defaultColor'],
+                'shape': item['defaultShape'],
+                'originalWidth': item['originalWidth'],
+                'originalHeight': item['originalHeight'],
+                'scaleFactor': scale
+            })
+            uid_counter += 1
+    
+    return {
+        'success': True,
+        'floorplan': floorplan,
+        'furniture': furniture
+    }
 
 @app.route('/')
 def index():
@@ -470,6 +794,115 @@ def get_shapes():
         }
     ]
     return jsonify(shapes)
+
+@app.route('/api/generate-room', methods=['POST'])
+def generate_room():
+    try:
+        data = request.get_json()
+        description = data.get('description', '')
+        
+        if not description:
+            return jsonify({'success': False, 'error': '请提供房间描述'})
+        
+        result = parse_room_description(description)
+        
+        return jsonify(result)
+    except Exception as e:
+        print(f"生成房间出错: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/3d-view', methods=['POST'])
+def get_3d_view():
+    try:
+        data = request.get_json()
+        floorplan = data.get('floorplan', {})
+        furniture = data.get('furniture', [])
+        
+        room_3d_data = []
+        furniture_3d_data = []
+        
+        scale_factor = 0.1
+        
+        for room in floorplan.get('rooms', []):
+            room_3d_data.append({
+                'id': room.get('type', 'room'),
+                'name': room.get('name', '房间'),
+                'type': room.get('type', 'living'),
+                'x': room.get('x', 0) * scale_factor,
+                'y': 0,
+                'z': room.get('y', 0) * scale_factor,
+                'width': room.get('width', 0) * scale_factor,
+                'height': 2.5,
+                'depth': room.get('height', 0) * scale_factor,
+                'color': get_room_color_hex(room.get('type', 'living'))
+            })
+        
+        furniture_3d_map = {
+            'sofa': {'type': 'sofa', 'height': 0.8, 'color': '#8B4513'},
+            'armchair': {'type': 'chair', 'height': 0.9, 'color': '#654321'},
+            'coffeetable': {'type': 'table', 'height': 0.4, 'color': '#D2691E'},
+            'tvstand': {'type': 'cabinet', 'height': 0.5, 'color': '#2F2F2F'},
+            'bed': {'type': 'bed', 'height': 0.5, 'color': '#4682B4'},
+            'singlebed': {'type': 'bed', 'height': 0.5, 'color': '#87CEEB'},
+            'wardrobe': {'type': 'wardrobe', 'height': 2.2, 'color': '#8B4513'},
+            'diningtable': {'type': 'table', 'height': 0.75, 'color': '#D2691E'},
+            'chair': {'type': 'chair', 'height': 0.9, 'color': '#8B4513'},
+            'desk': {'type': 'desk', 'height': 0.75, 'color': '#8B4513'},
+            'officechair': {'type': 'chair', 'height': 1.0, 'color': '#2F4F4F'},
+            'bookshelf': {'type': 'bookshelf', 'height': 2.0, 'color': '#8B4513'},
+            'kitchencounter': {'type': 'counter', 'height': 0.9, 'color': '#E0E0E0'},
+            'refrigerator': {'type': 'refrigerator', 'height': 1.8, 'color': '#E0E0E0'},
+            'bathtub': {'type': 'bathtub', 'height': 0.6, 'color': '#FFFAFA'},
+            'toilet': {'type': 'toilet', 'height': 0.8, 'color': '#FFFAFA'},
+            'sink': {'type': 'sink', 'height': 0.8, 'color': '#E0E0E0'},
+            'plant': {'type': 'plant', 'height': 1.2, 'color': '#228B22'},
+            'cabinet': {'type': 'cabinet', 'height': 0.8, 'color': '#8B4513'},
+            'mirror': {'type': 'mirror', 'height': 1.5, 'color': '#C0C0C0'}
+        }
+        
+        for item in furniture:
+            furniture_id = item.get('id', '')
+            furniture_info = furniture_3d_map.get(furniture_id, {
+                'type': 'box',
+                'height': 0.8,
+                'color': '#888888'
+            })
+            
+            furniture_3d_data.append({
+                'uid': item.get('uid', 0),
+                'id': furniture_id,
+                'name': item.get('name', '家具'),
+                'type': furniture_info.get('type', 'box'),
+                'x': item.get('x', 0) * scale_factor,
+                'y': 0,
+                'z': item.get('y', 0) * scale_factor,
+                'width': item.get('width', 0) * scale_factor,
+                'height': furniture_info.get('height', 0.8),
+                'depth': item.get('height', 0) * scale_factor,
+                'color': item.get('color', furniture_info.get('color', '#888888')),
+                'shape': item.get('shape', 'rectangle')
+            })
+        
+        return jsonify({
+            'success': True,
+            'rooms': room_3d_data,
+            'furniture': furniture_3d_data,
+            'scaleFactor': scale_factor
+        })
+    except Exception as e:
+        print(f"生成3D视图数据出错: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+def get_room_color_hex(room_type):
+    colors = {
+        'living': '#4CAF50',
+        'bedroom': '#2196F3',
+        'kitchen': '#FF9800',
+        'bathroom': '#9C27B0',
+        'dining': '#FF5722',
+        'study': '#607D8B'
+    }
+    return colors.get(room_type, '#9E9E9E')
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)

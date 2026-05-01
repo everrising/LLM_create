@@ -43,6 +43,19 @@ class RoomDesigner {
         this.pendingFurnitureX = 0;
         this.pendingFurnitureY = 0;
         
+        this.view3D = {
+            scene: null,
+            camera: null,
+            renderer: null,
+            controls: null,
+            isInitialized: false,
+            isDragging: false,
+            previousMousePosition: { x: 0, y: 0 },
+            cameraDistance: 15,
+            cameraRotationX: Math.PI / 4,
+            cameraRotationY: Math.PI / 4
+        };
+        
         this.handleDragPlacedMoveBound = this.handleDragPlacedMove.bind(this);
         this.handleDragPlacedEndBound = this.handleDragPlacedEnd.bind(this);
         this.handleDragMoveBound = this.handleDragMove.bind(this);
@@ -171,6 +184,674 @@ class RoomDesigner {
                 this.hideFurnitureModal();
             }
         });
+
+        this.setupAIGenerateListeners();
+        this.setup3DViewListeners();
+    }
+
+    setupAIGenerateListeners() {
+        const aiGenerateBtn = document.getElementById('aiGenerateBtn');
+        const aiInput = document.getElementById('aiDescriptionInput');
+
+        if (aiGenerateBtn) {
+            aiGenerateBtn.addEventListener('click', () => {
+                this.generateRoomFromAI();
+            });
+        }
+
+        if (aiInput) {
+            aiInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    this.generateRoomFromAI();
+                }
+            });
+        }
+    }
+
+    setup3DViewListeners() {
+        const view3DBtn = document.getElementById('view3DBtn');
+        const close3DModalBtn = document.getElementById('close3DModalBtn');
+        const view3DModalClose = document.getElementById('view3DModalClose');
+        const view3DModal = document.getElementById('view3DModal');
+
+        if (view3DBtn) {
+            view3DBtn.addEventListener('click', () => {
+                this.show3DView();
+            });
+        }
+
+        if (close3DModalBtn) {
+            close3DModalBtn.addEventListener('click', () => {
+                this.hide3DView();
+            });
+        }
+
+        if (view3DModalClose) {
+            view3DModalClose.addEventListener('click', () => {
+                this.hide3DView();
+            });
+        }
+
+        if (view3DModal) {
+            view3DModal.addEventListener('click', (e) => {
+                if (e.target.id === 'view3DModal') {
+                    this.hide3DView();
+                }
+            });
+        }
+
+        this.setup3DControlListeners();
+    }
+
+    setup3DControlListeners() {
+        const viewTopBtn = document.getElementById('viewTopBtn');
+        const viewFrontBtn = document.getElementById('viewFrontBtn');
+        const viewLeftBtn = document.getElementById('viewLeftBtn');
+        const viewFreeBtn = document.getElementById('viewFreeBtn');
+        const rotateLeftBtn = document.getElementById('rotateLeftBtn');
+        const rotateRightBtn = document.getElementById('rotateRightBtn');
+        const zoomInBtn = document.getElementById('zoomInBtn');
+        const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const resetViewBtn = document.getElementById('resetViewBtn');
+
+        if (viewTopBtn) {
+            viewTopBtn.addEventListener('click', () => {
+                this.set3DView('top');
+            });
+        }
+
+        if (viewFrontBtn) {
+            viewFrontBtn.addEventListener('click', () => {
+                this.set3DView('front');
+            });
+        }
+
+        if (viewLeftBtn) {
+            viewLeftBtn.addEventListener('click', () => {
+                this.set3DView('left');
+            });
+        }
+
+        if (viewFreeBtn) {
+            viewFreeBtn.addEventListener('click', () => {
+                this.set3DView('free');
+            });
+        }
+
+        if (rotateLeftBtn) {
+            rotateLeftBtn.addEventListener('click', () => {
+                this.rotate3DView('left');
+            });
+        }
+
+        if (rotateRightBtn) {
+            rotateRightBtn.addEventListener('click', () => {
+                this.rotate3DView('right');
+            });
+        }
+
+        if (zoomInBtn) {
+            zoomInBtn.addEventListener('click', () => {
+                this.zoom3DView('in');
+            });
+        }
+
+        if (zoomOutBtn) {
+            zoomOutBtn.addEventListener('click', () => {
+                this.zoom3DView('out');
+            });
+        }
+
+        if (resetViewBtn) {
+            resetViewBtn.addEventListener('click', () => {
+                this.reset3DView();
+            });
+        }
+    }
+
+    async generateRoomFromAI() {
+        const aiInput = document.getElementById('aiDescriptionInput');
+        const aiGenerateBtn = document.getElementById('aiGenerateBtn');
+        const description = aiInput ? aiInput.value.trim() : '';
+
+        if (!description) {
+            alert('请输入房间描述，例如："一居室，带客厅、卧室、厨房和卫生间"');
+            return;
+        }
+
+        if (aiGenerateBtn) {
+            aiGenerateBtn.disabled = true;
+            const btnText = aiGenerateBtn.querySelector('.btn-text');
+            const btnLoading = aiGenerateBtn.querySelector('.btn-loading');
+            if (btnText) btnText.style.display = 'none';
+            if (btnLoading) btnLoading.style.display = 'inline';
+        }
+
+        try {
+            const response = await fetch('/api/generate-room', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ description: description })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                this.loadAIGeneratedFloorplan(result);
+            } else {
+                alert('生成失败：' + (result.error || '未知错误'));
+            }
+        } catch (error) {
+            console.error('AI生成房间出错:', error);
+            alert('生成失败，请稍后重试');
+        } finally {
+            if (aiGenerateBtn) {
+                aiGenerateBtn.disabled = false;
+                const btnText = aiGenerateBtn.querySelector('.btn-text');
+                const btnLoading = aiGenerateBtn.querySelector('.btn-loading');
+                if (btnText) btnText.style.display = 'inline';
+                if (btnLoading) btnLoading.style.display = 'none';
+            }
+        }
+    }
+
+    loadAIGeneratedFloorplan(result) {
+        if (!result.floorplan || !result.floorplan.rooms) {
+            alert('生成的户型数据无效');
+            return;
+        }
+
+        this.drawingMode = false;
+        document.getElementById('drawingTools').style.display = 'none';
+        document.getElementById('customModeBtn').classList.remove('active');
+        document.getElementById('floorplanSelect').value = '';
+
+        this.currentFloorplan = {
+            id: 'ai_generated',
+            name: result.floorplan.name || 'AI生成户型',
+            width: this.canvas.width,
+            height: this.canvas.height,
+            rooms: result.floorplan.rooms
+        };
+
+        this.placedFurniture = [];
+        if (result.furniture && result.furniture.length > 0) {
+            this.placedFurniture = result.furniture.map((item, index) => ({
+                ...item,
+                uid: item.uid || Date.now() + index
+            }));
+        }
+
+        this.clearCanvas();
+        this.drawGrid();
+        this.redrawFloorplan();
+        this.renderPlacedFurniture();
+
+        alert('户型已成功生成！您可以继续调整家具位置。');
+    }
+
+    async show3DView() {
+        if (!this.currentFloorplan || !this.currentFloorplan.rooms || this.currentFloorplan.rooms.length === 0) {
+            alert('请先选择或创建一个户型');
+            return;
+        }
+
+        const view3DModal = document.getElementById('view3DModal');
+        const view3DLoading = document.getElementById('view3DLoading');
+        const view3DCanvas = document.getElementById('view3DCanvas');
+
+        if (view3DModal) {
+            view3DModal.style.display = 'flex';
+        }
+
+        if (view3DLoading) {
+            view3DLoading.style.display = 'flex';
+        }
+        if (view3DCanvas) {
+            view3DCanvas.style.display = 'none';
+        }
+
+        try {
+            const response = await fetch('/api/3d-view', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    floorplan: this.currentFloorplan,
+                    furniture: this.placedFurniture
+                })
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                this.init3DScene(result);
+            } else {
+                alert('生成3D视图失败：' + (result.error || '未知错误'));
+                this.hide3DView();
+            }
+        } catch (error) {
+            console.error('获取3D视图数据出错:', error);
+            alert('生成3D视图失败，请稍后重试');
+            this.hide3DView();
+        }
+    }
+
+    init3DScene(data) {
+        const container = document.getElementById('view3DContainer');
+        const view3DLoading = document.getElementById('view3DLoading');
+        const view3DCanvas = document.getElementById('view3DCanvas');
+
+        if (!container) return;
+
+        const width = container.clientWidth || 600;
+        const height = 400;
+
+        if (!this.view3D.isInitialized) {
+            this.view3D.scene = new THREE.Scene();
+            this.view3D.scene.background = new THREE.Color(0xf5f5f5);
+
+            this.view3D.camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 1000);
+
+            this.view3D.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            this.view3D.renderer.setSize(width, height);
+            this.view3D.renderer.setPixelRatio(window.devicePixelRatio);
+            this.view3D.renderer.shadowMap.enabled = true;
+            this.view3D.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            const canvas = this.view3D.renderer.domElement;
+            canvas.className = 'view-3d-canvas';
+            canvas.id = 'view3DCanvas';
+
+            const oldCanvas = document.getElementById('view3DCanvas');
+            if (oldCanvas && oldCanvas.parentNode) {
+                oldCanvas.parentNode.replaceChild(canvas, oldCanvas);
+            }
+
+            this.view3D.isInitialized = true;
+        }
+
+        this.view3D.scene.clear();
+
+        this.add3DLights();
+        this.add3DRooms(data.rooms);
+        this.add3DFurniture(data.furniture);
+        this.add3DFloor();
+
+        this.reset3DView();
+
+        this.setup3DMouseControls();
+
+        if (view3DLoading) {
+            view3DLoading.style.display = 'none';
+        }
+        if (this.view3D.renderer && this.view3D.renderer.domElement) {
+            this.view3D.renderer.domElement.style.display = 'block';
+        }
+
+        this.animate3D();
+    }
+
+    add3DLights() {
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        this.view3D.scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        directionalLight.position.set(10, 20, 10);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        directionalLight.shadow.camera.near = 0.5;
+        directionalLight.shadow.camera.far = 50;
+        directionalLight.shadow.camera.left = -20;
+        directionalLight.shadow.camera.right = 20;
+        directionalLight.shadow.camera.top = 20;
+        directionalLight.shadow.camera.bottom = -20;
+        this.view3D.scene.add(directionalLight);
+
+        const fillLight = new THREE.DirectionalLight(0x8888ff, 0.3);
+        fillLight.position.set(-5, 10, -5);
+        this.view3D.scene.add(fillLight);
+    }
+
+    add3DRooms(rooms) {
+        rooms.forEach(room => {
+            const wallHeight = room.height || 2.5;
+
+            const floorGeometry = new THREE.BoxGeometry(room.width, 0.1, room.depth);
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: room.color || 0xcccccc,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.position.set(room.x + room.width / 2, 0.05, room.z + room.depth / 2);
+            floor.receiveShadow = true;
+            floor.userData = { type: 'floor', name: room.name };
+            this.view3D.scene.add(floor);
+
+            this.add3DWalls(room, wallHeight);
+        });
+    }
+
+    add3DWalls(room, wallHeight) {
+        const wallMaterial = new THREE.MeshStandardMaterial({
+            color: 0xfafafa,
+            roughness: 0.9,
+            metalness: 0
+        });
+
+        const wallThickness = 0.2;
+
+        const backWall = new THREE.Mesh(
+            new THREE.BoxGeometry(room.width, wallHeight, wallThickness),
+            wallMaterial
+        );
+        backWall.position.set(room.x + room.width / 2, wallHeight / 2, room.z);
+        backWall.castShadow = true;
+        backWall.receiveShadow = true;
+        this.view3D.scene.add(backWall);
+
+        const frontWall = new THREE.Mesh(
+            new THREE.BoxGeometry(room.width, wallHeight, wallThickness),
+            wallMaterial
+        );
+        frontWall.position.set(room.x + room.width / 2, wallHeight / 2, room.z + room.depth);
+        frontWall.castShadow = true;
+        frontWall.receiveShadow = true;
+        this.view3D.scene.add(frontWall);
+
+        const leftWall = new THREE.Mesh(
+            new THREE.BoxGeometry(wallThickness, wallHeight, room.depth),
+            wallMaterial
+        );
+        leftWall.position.set(room.x, wallHeight / 2, room.z + room.depth / 2);
+        leftWall.castShadow = true;
+        leftWall.receiveShadow = true;
+        this.view3D.scene.add(leftWall);
+
+        const rightWall = new THREE.Mesh(
+            new THREE.BoxGeometry(wallThickness, wallHeight, room.depth),
+            wallMaterial
+        );
+        rightWall.position.set(room.x + room.width, wallHeight / 2, room.z + room.depth / 2);
+        rightWall.castShadow = true;
+        rightWall.receiveShadow = true;
+        this.view3D.scene.add(rightWall);
+    }
+
+    add3DFurniture(furniture) {
+        furniture.forEach(item => {
+            const mesh = this.create3DFurnitureMesh(item);
+            if (mesh) {
+                this.view3D.scene.add(mesh);
+            }
+        });
+    }
+
+    create3DFurnitureMesh(item) {
+        let geometry;
+        const material = new THREE.MeshStandardMaterial({
+            color: new THREE.Color(item.color),
+            roughness: 0.7,
+            metalness: 0.1
+        });
+
+        const type = item.type || 'box';
+
+        switch (type) {
+            case 'bed':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'sofa':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'chair':
+                const chairGroup = new THREE.Group();
+                const seatGeometry = new THREE.BoxGeometry(item.width, item.height * 0.4, item.depth);
+                const seat = new THREE.Mesh(seatGeometry, material);
+                seat.position.y = item.height * 0.2;
+                chairGroup.add(seat);
+
+                const backGeometry = new THREE.BoxGeometry(item.width, item.height * 0.6, item.depth * 0.2);
+                const back = new THREE.Mesh(backGeometry, material);
+                back.position.y = item.height * 0.5;
+                back.position.z = -item.depth * 0.4;
+                chairGroup.add(back);
+
+                chairGroup.position.set(item.x + item.width / 2, 0, item.z + item.depth / 2);
+                chairGroup.castShadow = true;
+                chairGroup.receiveShadow = true;
+                chairGroup.userData = { type: 'furniture', name: item.name };
+                return chairGroup;
+            case 'table':
+            case 'desk':
+            case 'coffeetable':
+            case 'diningtable':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'wardrobe':
+            case 'bookshelf':
+            case 'cabinet':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'refrigerator':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'bathtub':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'toilet':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'sink':
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+                break;
+            case 'plant':
+                const plantGroup = new THREE.Group();
+                const potGeometry = new THREE.CylinderGeometry(item.width * 0.4, item.width * 0.35, item.height * 0.3, 8);
+                const potMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x8B4513,
+                    roughness: 0.8
+                });
+                const pot = new THREE.Mesh(potGeometry, potMaterial);
+                pot.position.y = item.height * 0.15;
+                plantGroup.add(pot);
+
+                const foliageGeometry = new THREE.SphereGeometry(item.width * 0.5, 8, 6);
+                const foliageMaterial = new THREE.MeshStandardMaterial({
+                    color: item.color,
+                    roughness: 0.9
+                });
+                const foliage = new THREE.Mesh(foliageGeometry, foliageMaterial);
+                foliage.position.y = item.height * 0.3 + item.width * 0.5;
+                plantGroup.add(foliage);
+
+                plantGroup.position.set(item.x + item.width / 2, 0, item.z + item.depth / 2);
+                plantGroup.castShadow = true;
+                plantGroup.userData = { type: 'furniture', name: item.name };
+                return plantGroup;
+            case 'mirror':
+                const mirrorGroup = new THREE.Group();
+                const frameGeometry = new THREE.BoxGeometry(item.width + 0.1, item.height + 0.1, 0.1);
+                const frameMaterial = new THREE.MeshStandardMaterial({
+                    color: item.color,
+                    roughness: 0.5,
+                    metalness: 0.5
+                });
+                const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+                mirrorGroup.add(frame);
+
+                const mirrorGeometry = new THREE.PlaneGeometry(item.width, item.height);
+                const mirrorMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.1,
+                    metalness: 0.9
+                });
+                const mirror = new THREE.Mesh(mirrorGeometry, mirrorMaterial);
+                mirror.position.z = 0.06;
+                mirrorGroup.add(mirror);
+
+                mirrorGroup.position.set(item.x + item.width / 2, item.height / 2, item.z);
+                mirrorGroup.castShadow = true;
+                mirrorGroup.userData = { type: 'furniture', name: item.name };
+                return mirrorGroup;
+            default:
+                geometry = new THREE.BoxGeometry(item.width, item.height, item.depth);
+        }
+
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(
+            item.x + item.width / 2,
+            item.height / 2,
+            item.z + item.depth / 2
+        );
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData = { type: 'furniture', name: item.name };
+
+        return mesh;
+    }
+
+    add3DFloor() {
+        const gridHelper = new THREE.GridHelper(50, 50, 0xaaaaaa, 0xdddddd);
+        gridHelper.position.y = 0.01;
+        this.view3D.scene.add(gridHelper);
+    }
+
+    setup3DMouseControls() {
+        const canvas = this.view3D.renderer?.domElement;
+        if (!canvas) return;
+
+        canvas.addEventListener('mousedown', (e) => {
+            this.view3D.isDragging = true;
+            this.view3D.previousMousePosition = {
+                x: e.clientX,
+                y: e.clientY
+            };
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!this.view3D.isDragging) return;
+
+            const deltaX = e.clientX - this.view3D.previousMousePosition.x;
+            const deltaY = e.clientY - this.view3D.previousMousePosition.y;
+
+            this.view3D.cameraRotationY += deltaX * 0.01;
+            this.view3D.cameraRotationX += deltaY * 0.01;
+
+            this.view3D.cameraRotationX = Math.max(0.1, Math.min(Math.PI / 2 - 0.1, this.view3D.cameraRotationX));
+
+            this.update3DCameraPosition();
+
+            this.view3D.previousMousePosition = {
+                x: e.clientX,
+                y: e.clientY
+            };
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            this.view3D.isDragging = false;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            this.view3D.isDragging = false;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.deltaY < 0) {
+                this.zoom3DView('in');
+            } else {
+                this.zoom3DView('out');
+            }
+        });
+    }
+
+    update3DCameraPosition() {
+        if (!this.view3D.camera) return;
+
+        const x = this.view3D.cameraDistance * Math.sin(this.view3D.cameraRotationY) * Math.cos(this.view3D.cameraRotationX);
+        const y = this.view3D.cameraDistance * Math.sin(this.view3D.cameraRotationX);
+        const z = this.view3D.cameraDistance * Math.cos(this.view3D.cameraRotationY) * Math.cos(this.view3D.cameraRotationX);
+
+        this.view3D.camera.position.set(x, y, z);
+        this.view3D.camera.lookAt(0, 2, 0);
+    }
+
+    set3DView(viewType) {
+        if (!this.view3D.camera) return;
+
+        switch (viewType) {
+            case 'top':
+                this.view3D.cameraRotationX = Math.PI / 2 - 0.01;
+                this.view3D.cameraRotationY = 0;
+                break;
+            case 'front':
+                this.view3D.cameraRotationX = 0.3;
+                this.view3D.cameraRotationY = 0;
+                break;
+            case 'left':
+                this.view3D.cameraRotationX = 0.3;
+                this.view3D.cameraRotationY = Math.PI / 2;
+                break;
+            case 'free':
+                break;
+        }
+        this.update3DCameraPosition();
+    }
+
+    rotate3DView(direction) {
+        if (!this.view3D.camera) return;
+
+        const angle = Math.PI / 8;
+        if (direction === 'left') {
+            this.view3D.cameraRotationY -= angle;
+        } else {
+            this.view3D.cameraRotationY += angle;
+        }
+        this.update3DCameraPosition();
+    }
+
+    zoom3DView(direction) {
+        if (!this.view3D.camera) return;
+
+        const zoomFactor = 0.85;
+        if (direction === 'in') {
+            this.view3D.cameraDistance *= zoomFactor;
+        } else {
+            this.view3D.cameraDistance /= zoomFactor;
+        }
+
+        this.view3D.cameraDistance = Math.max(5, Math.min(50, this.view3D.cameraDistance));
+        this.update3DCameraPosition();
+    }
+
+    reset3DView() {
+        this.view3D.cameraDistance = 15;
+        this.view3D.cameraRotationX = Math.PI / 4;
+        this.view3D.cameraRotationY = Math.PI / 4;
+        this.update3DCameraPosition();
+    }
+
+    animate3D() {
+        if (!this.view3D.isInitialized) return;
+
+        requestAnimationFrame(() => this.animate3D());
+
+        if (this.view3D.renderer && this.view3D.scene && this.view3D.camera) {
+            this.view3D.renderer.render(this.view3D.scene, this.view3D.camera);
+        }
+    }
+
+    hide3DView() {
+        const view3DModal = document.getElementById('view3DModal');
+        if (view3DModal) {
+            view3DModal.style.display = 'none';
+        }
     }
 
     setupCategoryFilters() {
