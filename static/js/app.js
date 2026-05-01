@@ -36,6 +36,9 @@ class RoomDesigner {
         this.clickDelay = 300;
         this.dragOccurred = false;
         
+        this.deleteZone = null;
+        this.isOverDeleteZone = false;
+        
         this.init();
     }
 
@@ -45,6 +48,8 @@ class RoomDesigner {
         this.setupCategoryFilters();
         this.renderFurniturePanel('all');
         this.drawGrid();
+        
+        this.deleteZone = document.getElementById('deleteZone');
     }
 
     async loadData() {
@@ -214,7 +219,43 @@ class RoomDesigner {
         sourceDiv.appendChild(shapeIndicator);
         sourceDiv.appendChild(labelDiv);
         
-        sourceDiv.addEventListener('mousedown', (e) => this.startDragFromSource(e, item, index));
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let isDragging = false;
+        const dragThreshold = 5;
+        
+        sourceDiv.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            isDragging = false;
+            
+            const handleMouseMove = (moveEvent) => {
+                const deltaX = Math.abs(moveEvent.clientX - dragStartX);
+                const deltaY = Math.abs(moveEvent.clientY - dragStartY);
+                
+                if (!isDragging && (deltaX > dragThreshold || deltaY > dragThreshold)) {
+                    isDragging = true;
+                    document.removeEventListener('mousemove', handleMouseMove);
+                    document.removeEventListener('mouseup', handleMouseUp);
+                    this.startDragFromSource(e, item, index);
+                }
+            };
+            
+            const handleMouseUp = (upEvent) => {
+                document.removeEventListener('mousemove', handleMouseMove);
+                document.removeEventListener('mouseup', handleMouseUp);
+                
+                if (!isDragging) {
+                    this.showFurnitureModal(null, true, item);
+                }
+            };
+            
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+        });
         
         container.appendChild(sourceDiv);
     }
@@ -624,6 +665,8 @@ class RoomDesigner {
         
         this.dragOccurred = true;
         
+        this.checkDeleteZone(e.clientX, e.clientY);
+        
         const canvasRect = this.canvas.getBoundingClientRect();
         let x = e.clientX - canvasRect.left - this.dragOffsetX;
         let y = e.clientY - canvasRect.top - this.dragOffsetY;
@@ -640,14 +683,44 @@ class RoomDesigner {
             itemDiv.style.top = y + 'px';
         }
     }
+    
+    checkDeleteZone(clientX, clientY) {
+        if (!this.deleteZone) return;
+        
+        const deleteZoneRect = this.deleteZone.getBoundingClientRect();
+        const isOver = clientX >= deleteZoneRect.left && 
+                       clientX <= deleteZoneRect.right &&
+                       clientY >= deleteZoneRect.top && 
+                       clientY <= deleteZoneRect.bottom;
+        
+        if (isOver !== this.isOverDeleteZone) {
+            this.isOverDeleteZone = isOver;
+            if (isOver) {
+                this.deleteZone.classList.add('active');
+            } else {
+                this.deleteZone.classList.remove('active');
+            }
+        }
+    }
 
     handleDragPlacedEnd(e) {
         document.removeEventListener('mousemove', this.handleDragPlacedMove.bind(this));
         document.removeEventListener('mouseup', this.handleDragPlacedEnd.bind(this));
         
+        const shouldDelete = this.isOverDeleteZone;
+        
+        if (this.isOverDeleteZone && this.draggedSourceIndex !== null) {
+            this.removePlacedFurniture(this.draggedSourceIndex);
+        }
+        
         setTimeout(() => {
             this.isDraggingPlaced = false;
         }, 100);
+        
+        if (this.deleteZone) {
+            this.deleteZone.classList.remove('active');
+        }
+        this.isOverDeleteZone = false;
         
         const items = this.placedFurnitureContainer.querySelectorAll('.furniture-item');
         items.forEach(item => item.classList.remove('selected'));
@@ -656,9 +729,23 @@ class RoomDesigner {
         this.draggedSourceIndex = null;
     }
 
-    showFurnitureModal(index) {
-        this.selectedFurniture = index;
-        this.currentFurnitureData = this.placedFurniture[index];
+    showFurnitureModal(index, isFromSource = false, sourceItem = null) {
+        if (isFromSource && sourceItem) {
+            this.selectedFurniture = null;
+            this.currentFurnitureData = {
+                ...sourceItem,
+                color: sourceItem.defaultColor,
+                shape: sourceItem.defaultShape,
+                width: sourceItem.width,
+                height: sourceItem.height,
+                originalWidth: sourceItem.width,
+                originalHeight: sourceItem.height,
+                scaleFactor: 1.0
+            };
+        } else {
+            this.selectedFurniture = index;
+            this.currentFurnitureData = this.placedFurniture[index];
+        }
         
         const originalItem = this.furniture.find(f => f.id === this.currentFurnitureData.id);
         if (!originalItem) return;
@@ -748,14 +835,20 @@ class RoomDesigner {
     }
 
     confirmFurnitureChange() {
-        if (this.selectedFurniture === null) return;
-        
         const originalItem = this.furniture.find(f => f.id === this.currentFurnitureData.id);
-        if (originalItem) {
-            this.placedFurniture[this.selectedFurniture].color = originalItem.availableColors[this.selectedColorIndex];
+        if (!originalItem) {
+            this.hideFurnitureModal();
+            return;
+        }
+        
+        const newColor = originalItem.availableColors[this.selectedColorIndex];
+        const newShape = originalItem.availableShapes[this.selectedShapeIndex];
+        
+        if (this.selectedFurniture !== null) {
+            this.placedFurniture[this.selectedFurniture].color = newColor;
             
-            if (originalItem.availableShapes[this.selectedShapeIndex]) {
-                this.placedFurniture[this.selectedFurniture].shape = originalItem.availableShapes[this.selectedShapeIndex];
+            if (newShape) {
+                this.placedFurniture[this.selectedFurniture].shape = newShape;
             }
             
             const scaleSlider = document.getElementById('scaleSlider');
@@ -768,6 +861,15 @@ class RoomDesigner {
             }
             
             this.renderPlacedFurniture();
+        } else {
+            originalItem.defaultColor = newColor;
+            if (newShape) {
+                originalItem.defaultShape = newShape;
+            }
+            
+            const activeCategoryBtn = document.querySelector('.category-btn.active');
+            const activeCategory = activeCategoryBtn ? activeCategoryBtn.dataset.category : 'all';
+            this.renderFurniturePanel(activeCategory);
         }
         
         this.hideFurnitureModal();
