@@ -11,6 +11,52 @@ CORS(app)
 OPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')
 OPENAI_API_BASE = os.environ.get('OPENAI_API_BASE', 'https://api.openai.com/v1')
 
+FURNITURE_3D_HEIGHTS = {
+    'sofa': 0.8,
+    'armchair': 0.9,
+    'coffeetable': 0.4,
+    'tvstand': 0.5,
+    'bed': 0.5,
+    'singlebed': 0.5,
+    'wardrobe': 2.2,
+    'diningtable': 0.75,
+    'chair': 0.9,
+    'desk': 0.75,
+    'officechair': 1.0,
+    'bookshelf': 2.0,
+    'kitchencounter': 0.9,
+    'refrigerator': 1.8,
+    'bathtub': 0.6,
+    'toilet': 0.8,
+    'sink': 0.8,
+    'plant': 1.2,
+    'cabinet': 0.8,
+    'mirror': 1.5
+}
+
+FURNITURE_STACKING_RANGES = {
+    'sofa': {'min': 0, 'max': 0.5},
+    'armchair': {'min': 0, 'max': 0.5},
+    'coffeetable': {'min': 0, 'max': 2.0},
+    'tvstand': {'min': 0, 'max': 2.0},
+    'bed': {'min': 0, 'max': 0.3},
+    'singlebed': {'min': 0, 'max': 0.3},
+    'wardrobe': {'min': 0, 'max': 0.1},
+    'diningtable': {'min': 0, 'max': 2.0},
+    'chair': {'min': 0, 'max': 0.5},
+    'desk': {'min': 0, 'max': 2.0},
+    'officechair': {'min': 0, 'max': 0.5},
+    'bookshelf': {'min': 0, 'max': 0.1},
+    'kitchencounter': {'min': 0, 'max': 0.9},
+    'refrigerator': {'min': 0, 'max': 0.1},
+    'bathtub': {'min': 0, 'max': 0.1},
+    'toilet': {'min': 0, 'max': 0.1},
+    'sink': {'min': 0, 'max': 0.8},
+    'plant': {'min': 0, 'max': 2.5},
+    'cabinet': {'min': 0, 'max': 2.0},
+    'mirror': {'min': 0.5, 'max': 2.5}
+}
+
 def call_llm(prompt, system_prompt=None):
     if not OPENAI_API_KEY:
         return generate_mock_response(prompt)
@@ -328,6 +374,19 @@ def parse_room_description(text):
         'furniture': furniture
     }
 
+def add_3d_furniture_properties(furniture_item):
+    furniture_id = furniture_item.get('id', '')
+    height3d = FURNITURE_3D_HEIGHTS.get(furniture_id, 0.8)
+    stacking_range = FURNITURE_STACKING_RANGES.get(furniture_id, {'min': 0, 'max': 1.0})
+    
+    return {
+        **furniture_item,
+        'height3D': height3d,
+        'elevation': furniture_item.get('elevation', 0),
+        'allowsStacking': True,
+        'stackingRange': stacking_range
+    }
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -350,7 +409,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'lShape': 'L形组合'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.8,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.5
+            }
         },
         {
             'id': 'armchair',
@@ -367,7 +433,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'circle': '圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.9,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.5
+            }
         },
         {
             'id': 'coffeetable',
@@ -385,7 +458,14 @@ def get_furniture():
                 'ellipse': '椭圆形',
                 'hexagon': '六边形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.4,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.0
+            }
         },
         {
             'id': 'tvstand',
@@ -401,7 +481,14 @@ def get_furniture():
                 'rectangle': '长方形',
                 'rounded': '圆角形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.5,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.0
+            }
         },
         {
             'id': 'bed',
@@ -418,7 +505,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'ellipse': '椭圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.5,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.3
+            }
         },
         {
             'id': 'singlebed',
@@ -434,7 +528,14 @@ def get_furniture():
                 'rectangle': '长方形',
                 'rounded': '圆角形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.5,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.3
+            }
         },
         {
             'id': 'wardrobe',
@@ -451,7 +552,14 @@ def get_furniture():
                 'lShape': 'L形转角',
                 'uShape': 'U形组合'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 2.2,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.1
+            }
         },
         {
             'id': 'diningtable',
@@ -469,7 +577,14 @@ def get_furniture():
                 'circle': '圆形',
                 'ellipse': '椭圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.75,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.0
+            }
         },
         {
             'id': 'chair',
@@ -486,7 +601,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'circle': '圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.9,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.5
+            }
         },
         {
             'id': 'desk',
@@ -503,7 +625,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'lShape': 'L形转角'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.75,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.0
+            }
         },
         {
             'id': 'officechair',
@@ -520,7 +649,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'circle': '圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 1.0,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.5
+            }
         },
         {
             'id': 'bookshelf',
@@ -536,7 +672,14 @@ def get_furniture():
                 'rectangle': '直形书架',
                 'lShape': 'L形转角'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 2.0,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.1
+            }
         },
         {
             'id': 'kitchencounter',
@@ -553,7 +696,14 @@ def get_furniture():
                 'lShape': 'L形转角',
                 'uShape': 'U形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.9,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.9
+            }
         },
         {
             'id': 'refrigerator',
@@ -569,7 +719,14 @@ def get_furniture():
                 'rectangle': '方形',
                 'rounded': '圆角形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 1.8,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.1
+            }
         },
         {
             'id': 'bathtub',
@@ -586,7 +743,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'ellipse': '椭圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.6,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.1
+            }
         },
         {
             'id': 'toilet',
@@ -602,7 +766,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'ellipse': '椭圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.8,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.1
+            }
         },
         {
             'id': 'plant',
@@ -619,7 +790,14 @@ def get_furniture():
                 'square': '方形盆栽',
                 'hexagon': '六边形盆栽'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 1.2,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.5
+            }
         },
         {
             'id': 'cabinet',
@@ -636,7 +814,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'hexagon': '六边形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.8,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 2.0
+            }
         },
         {
             'id': 'mirror',
@@ -654,7 +839,14 @@ def get_furniture():
                 'ellipse': '椭圆形',
                 'circle': '圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 1.5,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0.5,
+                'max': 2.5
+            }
         },
         {
             'id': 'sink',
@@ -671,7 +863,14 @@ def get_furniture():
                 'rounded': '圆角形',
                 'ellipse': '椭圆形'
             },
-            'autoScale': True
+            'autoScale': True,
+            'height3D': 0.8,
+            'elevation': 0,
+            'allowsStacking': True,
+            'stackingRange': {
+                'min': 0,
+                'max': 0.8
+            }
         }
     ]
     return jsonify(furniture)
@@ -817,6 +1016,7 @@ def get_3d_view():
         data = request.get_json()
         floorplan = data.get('floorplan', {})
         furniture = data.get('furniture', [])
+        room_index = data.get('roomIndex', None)
         
         room_3d_data = []
         furniture_3d_data = []
@@ -830,6 +1030,10 @@ def get_3d_view():
                 'success': False,
                 'error': '没有房间数据'
             })
+        
+        if room_index is not None and 0 <= room_index < len(rooms):
+            rooms = [rooms[room_index]]
+            furniture = [item for item in furniture if is_furniture_in_room(item, rooms[0])]
         
         min_x = float('inf')
         max_x = float('-inf')
@@ -869,7 +1073,8 @@ def get_3d_view():
                 'width': rw * scale_factor,
                 'height': 2.5,
                 'depth': rh * scale_factor,
-                'color': get_room_color_hex(room.get('type', 'living'))
+                'color': get_room_color_hex(room.get('type', 'living')),
+                'isSingleRoom': room_index is not None
             })
         
         furniture_3d_map = {
@@ -907,6 +1112,7 @@ def get_3d_view():
             fy = item.get('y', 0)
             fw = item.get('width', 0)
             fh = item.get('height', 0)
+            elevation = item.get('elevation', 0)
             
             centered_x = (fx - center_x_2d) * scale_factor
             centered_z = (fy - center_y_2d) * scale_factor
@@ -917,26 +1123,121 @@ def get_3d_view():
                 'name': item.get('name', '家具'),
                 'type': furniture_info.get('type', 'box'),
                 'x': centered_x,
-                'y': 0,
+                'y': elevation,
                 'z': centered_z,
                 'width': fw * scale_factor,
                 'height': furniture_info.get('height', 0.8),
                 'depth': fh * scale_factor,
                 'color': item.get('color', furniture_info.get('color', '#888888')),
-                'shape': item.get('shape', 'rectangle')
+                'shape': item.get('shape', 'rectangle'),
+                'elevation': elevation,
+                'height3D': furniture_info.get('height', 0.8),
+                'allowsStacking': True,
+                'stackingRange': FURNITURE_STACKING_RANGES.get(furniture_id, {'min': 0, 'max': 1.0})
             })
         
         return jsonify({
             'success': True,
             'rooms': room_3d_data,
             'furniture': furniture_3d_data,
-            'scaleFactor': scale_factor
+            'scaleFactor': scale_factor,
+            'isSingleRoom': room_index is not None,
+            'roomIndex': room_index,
+            'roomName': rooms[0].get('name', '房间') if rooms and room_index is not None else None
         })
     except Exception as e:
         print(f"生成3D视图数据出错: {e}")
         import traceback
         traceback.print_exc()
         return jsonify({'success': False, 'error': str(e)})
+
+def is_furniture_in_room(furniture_item, room):
+    fx = furniture_item.get('x', 0)
+    fy = furniture_item.get('y', 0)
+    fw = furniture_item.get('width', 0)
+    fh = furniture_item.get('height', 0)
+    
+    rx = room.get('x', 0)
+    ry = room.get('y', 0)
+    rw = room.get('width', 0)
+    rh = room.get('height', 0)
+    
+    return (
+        fx >= rx and 
+        fy >= ry and 
+        fx + fw <= rx + rw and 
+        fy + fh <= ry + rh
+    )
+
+@app.route('/api/check-stacking', methods=['POST'])
+def check_stacking():
+    try:
+        data = request.get_json()
+        new_furniture = data.get('newFurniture', {})
+        existing_furniture = data.get('existingFurniture', [])
+        
+        new_furniture_id = new_furniture.get('id', '')
+        new_elevation = new_furniture.get('elevation', 0)
+        new_height3d = FURNITURE_3D_HEIGHTS.get(new_furniture_id, 0.8)
+        new_stacking_range = FURNITURE_STACKING_RANGES.get(new_furniture_id, {'min': 0, 'max': 1.0})
+        
+        new_x = new_furniture.get('x', 0)
+        new_y = new_furniture.get('y', 0)
+        new_width = new_furniture.get('width', 0)
+        new_height = new_furniture.get('height', 0)
+        
+        for item in existing_furniture:
+            item_id = item.get('id', '')
+            item_elevation = item.get('elevation', 0)
+            item_height3d = FURNITURE_3D_HEIGHTS.get(item_id, 0.8)
+            item_stacking_range = FURNITURE_STACKING_RANGES.get(item_id, {'min': 0, 'max': 1.0})
+            
+            item_x = item.get('x', 0)
+            item_y = item.get('y', 0)
+            item_width = item.get('width', 0)
+            item_height = item.get('height', 0)
+            
+            if check_2d_overlap(
+                new_x, new_y, new_width, new_height,
+                item_x, item_y, item_width, item_height
+            ):
+                if new_elevation + new_height3d > item_elevation and new_elevation < item_elevation + item_height3d:
+                    return jsonify({
+                        'success': False,
+                        'canStack': False,
+                        'message': f'与{item.get("name", "家具")}高度冲突',
+                        'conflictingFurniture': {
+                            'uid': item.get('uid'),
+                            'name': item.get('name', '家具'),
+                            'elevation': item_elevation,
+                            'height3D': item_height3d
+                        }
+                    })
+        
+        if new_elevation < new_stacking_range['min'] or new_elevation > new_stacking_range['max']:
+            return jsonify({
+                'success': False,
+                'canStack': False,
+                'message': f'高度超出允许范围 (允许: {new_stacking_range["min"]}m - {new_stacking_range["max"]}m)',
+                'allowedRange': new_stacking_range
+            })
+        
+        return jsonify({
+            'success': True,
+            'canStack': True,
+            'message': '可以放置'
+        })
+    except Exception as e:
+        print(f"检查堆叠出错: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+def check_2d_overlap(x1, y1, w1, h1, x2, y2, w2, h2):
+    return (
+        x1 < x2 + w2 and
+        x1 + w1 > x2 and
+        y1 < y2 + h2 and
+        y1 + h1 > y2
+    )
 
 def get_room_color_hex(room_type):
     colors = {

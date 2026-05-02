@@ -169,64 +169,98 @@
         <div id="view3DModal" class="modal" style="display: none;">
             <div class="modal-content modal-3d">
                 <div class="modal-header">
-                    <h3>📐 3D视图预览</h3>
+                    <div class="modal-header-left">
+                        <h3>📐 3D视图预览</h3>
+                        <div id="roomInfoDisplay" class="room-info-display" style="display: none;">
+                            <span class="room-name-label">当前房间：</span>
+                            <span id="currentRoomName" class="room-name"></span>
+                            <button id="exitRoomViewBtn" class="btn btn-secondary btn-sm exit-room-btn">🏠 返回全局视图</button>
+                        </div>
+                    </div>
                     <span class="modal-close" id="view3DModalClose">&times;</span>
                 </div>
                 <div class="modal-body modal-body-3d">
-                    <div id="view3DContainer" class="view-3d-container">
-                        <div class="view-3d-loading" id="view3DLoading">
-                            <div class="loading-spinner"></div>
-                            <p>正在生成3D视图...</p>
+                    <div class="view-3d-main-area">
+                        <div id="view3DContainer" class="view-3d-container">
+                            <div class="view-3d-loading" id="view3DLoading">
+                                <div class="loading-spinner"></div>
+                                <p>正在生成3D视图...</p>
+                            </div>
+                            <canvas id="view3DCanvas" class="view-3d-canvas"></canvas>
                         </div>
-                        <canvas id="view3DCanvas" class="view-3d-canvas"></canvas>
-                    </div>
-                    <div class="view-3d-controls">
-                        <div class="control-group">
-                            <label>视角控制：</label>
-                            <div class="view-buttons">
-                                <button class="btn btn-secondary btn-sm" id="viewTopBtn">顶部</button>
-                                <button class="btn btn-secondary btn-sm" id="viewFrontBtn">正面</button>
-                                <button class="btn btn-secondary btn-sm" id="viewLeftBtn">左侧</button>
-                                <button class="btn btn-secondary btn-sm" id="viewFreeBtn">自由</button>
+                        <div class="view-3d-controls">
+                            <div class="control-group">
+                                <label>视角控制：</label>
+                                <div class="view-buttons">
+                                    <button class="btn btn-secondary btn-sm" id="viewTopBtn">顶部</button>
+                                    <button class="btn btn-secondary btn-sm" id="viewFrontBtn">正面</button>
+                                    <button class="btn btn-secondary btn-sm" id="viewLeftBtn">左侧</button>
+                                    <button class="btn btn-secondary btn-sm" id="viewFreeBtn">自由</button>
+                                </div>
+                            </div>
+                            <div class="control-group">
+                                <label>旋转：</label>
+                                <button class="btn btn-secondary btn-sm" id="rotateLeftBtn">← 左转</button>
+                                <button class="btn btn-secondary btn-sm" id="rotateRightBtn">右转 →</button>
+                            </div>
+                            <div class="control-group">
+                                <label>缩放：</label>
+                                <button class="btn btn-secondary btn-sm" id="zoomInBtn">+ 放大</button>
+                                <button class="btn btn-secondary btn-sm" id="zoomOutBtn">- 缩小</button>
+                            </div>
+                            <div class="control-group">
+                                <label>移动：</label>
+                                <div class="move-buttons">
+                                    <button class="btn btn-secondary btn-sm" id="moveForwardBtn">↑ 前</button>
+                                    <button class="btn btn-secondary btn-sm" id="moveBackwardBtn">↓ 后</button>
+                                    <button class="btn btn-secondary btn-sm" id="moveLeftBtn">← 左</button>
+                                    <button class="btn btn-secondary btn-sm" id="moveRightBtn">→ 右</button>
+                                    <button class="btn btn-secondary btn-sm" id="moveUpBtn">▲ 上</button>
+                                    <button class="btn btn-secondary btn-sm" id="moveDownBtn">▼ 下</button>
+                                </div>
+                            </div>
+                            <div class="control-group">
+                                <button class="btn btn-secondary btn-sm" id="resetViewBtn">重置视角</button>
+                            </div>
+                            <div class="control-group" style="font-size: 12px; color: #666; line-height: 1.6;">
+                                <div><strong>视角控制：</strong>左键拖动空白区域旋转 | 右键/中键平移 | 滚轮缩放 | WASD/方向键移动</div>
+                                <div><strong>家具操作：</strong>点击家具选中(点击空白取消) | 选中后拖动移动 | Delete键删除 | 再点击同一家具取消选中</div>
+                                <div><strong>房间切换：</strong>点击房间地板可进入该房间的独立视图</div>
                             </div>
                         </div>
-                        <div class="control-group">
-                            <label>旋转：</label>
-                            <button class="btn btn-secondary btn-sm" id="rotateLeftBtn">← 左转</button>
-                            <button class="btn btn-secondary btn-sm" id="rotateRightBtn">右转 →</button>
-                        </div>
-                        <div class="control-group">
-                            <label>缩放：</label>
-                            <button class="btn btn-secondary btn-sm" id="zoomInBtn">+ 放大</button>
-                            <button class="btn btn-secondary btn-sm" id="zoomOutBtn">- 缩小</button>
-                        </div>
-                        <div class="control-group">
-                            <label>移动：</label>
-                            <div class="move-buttons">
-                                <button class="btn btn-secondary btn-sm" id="moveForwardBtn">↑ 前</button>
-                                <button class="btn btn-secondary btn-sm" id="moveBackwardBtn">↓ 后</button>
-                                <button class="btn btn-secondary btn-sm" id="moveLeftBtn">← 左</button>
-                                <button class="btn btn-secondary btn-sm" id="moveRightBtn">→ 右</button>
-                                <button class="btn btn-secondary btn-sm" id="moveUpBtn">▲ 上</button>
-                                <button class="btn btn-secondary btn-sm" id="moveDownBtn">▼ 下</button>
+                        <div class="view-3d-furniture-controls" style="display: none;">
+                            <div class="control-group">
+                                <label>选中家具：</label>
+                                <span id="selectedFurnitureName">无</span>
+                            </div>
+                            <div class="control-group">
+                                <label>高度：</label>
+                                <div class="elevation-control">
+                                    <input type="range" id="elevationSlider" min="0" max="2.5" step="0.1" value="0">
+                                    <span class="elevation-value" id="elevationValue">0.0m</span>
+                                </div>
+                            </div>
+                            <div class="control-group">
+                                <button class="btn btn-danger btn-sm" id="deleteFurnitureBtn" disabled>🗑️ 删除选中</button>
+                                <button class="btn btn-secondary btn-sm" id="duplicateFurnitureBtn" disabled>📋 复制</button>
                             </div>
                         </div>
-                        <div class="control-group">
-                            <button class="btn btn-secondary btn-sm" id="resetViewBtn">重置视角</button>
-                        </div>
-                        <div class="control-group" style="font-size: 12px; color: #666; line-height: 1.6;">
-                            <div><strong>视角控制：</strong>左键拖动空白区域旋转 | 右键/中键平移 | 滚轮缩放 | WASD/方向键移动</div>
-                            <div><strong>家具操作：</strong>点击家具选中(点击空白取消) | 选中后拖动移动 | Delete键删除 | 再点击同一家具取消选中</div>
-                        </div>
                     </div>
-                    <div class="view-3d-furniture-controls" style="display: none;">
-                        <div class="control-group">
-                            <label>选中家具：</label>
-                            <span id="selectedFurnitureName">无</span>
+                    <div class="view-3d-furniture-panel" id="view3DFurniturePanel">
+                        <div class="furniture-panel-header">
+                            <h4>🛋️ 3D家具库</h4>
+                            <span class="furniture-panel-hint">拖拽家具到3D场景中</span>
                         </div>
-                        <div class="control-group">
-                            <button class="btn btn-danger btn-sm" id="deleteFurnitureBtn" disabled>🗑️ 删除选中</button>
-                            <button class="btn btn-secondary btn-sm" id="duplicateFurnitureBtn" disabled>📋 复制</button>
+                        <div class="category-tabs-3d">
+                            <button class="category-btn-3d active" data-category="all">全部</button>
+                            <button class="category-btn-3d" data-category="living">客厅</button>
+                            <button class="category-btn-3d" data-category="bedroom">卧室</button>
+                            <button class="category-btn-3d" data-category="dining">餐厅</button>
+                            <button class="category-btn-3d" data-category="study">书房</button>
+                            <button class="category-btn-3d" data-category="kitchen">厨房</button>
+                            <button class="category-btn-3d" data-category="bathroom">卫生间</button>
+                        </div>
+                        <div class="furniture-items-3d" id="furnitureItems3D">
                         </div>
                     </div>
                 </div>
