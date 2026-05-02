@@ -1829,17 +1829,19 @@ class RoomDesigner {
                 } else {
                     this.selectFurnitureByUid(uid);
                 }
-            } else if (!this.view3D.isDragging && !this.view3D.isPanning && !this.view3D.isMovingFurniture && !this.view3D.isPreselecting) {
-                this.select3DFurniture(e);
-                
-                if (!this.view3D.isSingleRoomView) {
-                    const room = this.getRoomAtMousePosition(e);
-                    if (room && distance <= this.view3D.dragThreshold) {
-                        this.enterRoomView(room.roomIndex, room.roomName);
+            } else if (distance <= this.view3D.dragThreshold) {
+                if (!this.view3D.isPreselecting && !this.view3D.isMovingFurniture) {
+                    if (!this.view3D.isSingleRoomView) {
+                        const room = this.getRoomAtMousePosition(e);
+                        if (room) {
+                            this.enterRoomView(room.roomIndex, room.roomName);
+                        } else {
+                            this.select3DFurniture(e);
+                        }
+                    } else {
+                        this.select3DFurniture(e);
                     }
                 }
-            } else if (distance <= this.view3D.dragThreshold && !this.view3D.isPreselecting && !this.view3D.isMovingFurniture) {
-                this.deselect3DFurniture();
             }
             
             this.view3D.isDragging = false;
@@ -2414,13 +2416,13 @@ class RoomDesigner {
             return;
         }
 
-        const room = this.currentFloorplan.rooms[roomIndex];
-        
         this.deselect3DFurniture();
         
         await this.show3DView(roomIndex);
         
-        if (this.view3D.camera) {
+        if (this.view3D.camera && this.view3D.rooms && this.view3D.rooms.length > 0) {
+            const room = this.view3D.rooms[0];
+            
             const centerX = room.x + room.width / 2;
             const centerZ = room.z + room.depth / 2;
             
@@ -2724,9 +2726,14 @@ class RoomDesigner {
         const centerX2D = (minX + maxX) / 2;
         const centerY2D = (minY + maxY) / 2;
         const scaleFactor = 10;
+        const scaleFactor3D = 0.1;
 
         const x2D = centerX2D + point.x * scaleFactor;
         const y2D = centerY2D + point.z * scaleFactor;
+
+        const width3D = furnitureItem.width * scaleFactor3D;
+        const depth3D = furnitureItem.height * scaleFactor3D;
+        const height3D = furnitureItem.height3D || 0.8;
 
         const newFurniture = {
             uid: Date.now(),
@@ -2738,12 +2745,12 @@ class RoomDesigner {
             y: y2D - furnitureItem.height / 2,
             width: furnitureItem.width,
             height: furnitureItem.height,
-            depth: furnitureItem.depth || 1.0,
+            depth: furnitureItem.height,
             color: furnitureItem.defaultColor,
             shape: furnitureItem.defaultShape,
             scale: 1.0,
             elevation: 0,
-            height3D: furnitureItem.height3D || 0.8,
+            height3D: height3D,
             allowsStacking: furnitureItem.allowsStacking || false,
             stackingRange: furnitureItem.stackingRange || { min: 0, max: 0 }
         };
@@ -2758,11 +2765,17 @@ class RoomDesigner {
         this.renderPlacedFurniture();
 
         const mesh = this.create3DFurnitureMesh({
-            ...newFurniture,
-            x: point.x - furnitureItem.width * 0.05,
-            z: point.z - furnitureItem.depth * 0.05,
-            width: furnitureItem.width * 0.1,
-            height: furnitureItem.height * 0.1
+            uid: newFurniture.uid,
+            id: newFurniture.id,
+            name: newFurniture.name,
+            type: newFurniture.type,
+            x: point.x - width3D / 2,
+            z: point.z - depth3D / 2,
+            width: width3D,
+            depth: depth3D,
+            color: newFurniture.color,
+            elevation: newFurniture.elevation,
+            height3D: height3D
         });
 
         if (mesh) {
@@ -2840,11 +2853,11 @@ class RoomDesigner {
             return;
         }
 
+        const oldElevation = selectedData.elevation || 0;
         selectedData.elevation = elevation;
         
         if (mesh) {
-            const oldPosition = mesh.position.clone();
-            mesh.position.y = oldPosition.y + elevation;
+            mesh.position.y = mesh.position.y - oldElevation + elevation;
         }
 
         this.renderPlacedFurniture();
