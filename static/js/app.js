@@ -2748,9 +2748,9 @@ class RoomDesigner {
             stackingRange: furnitureItem.stackingRange || { min: 0, max: 0 }
         };
 
-        const canPlace = await this.checkFurnitureStacking(newFurniture);
-        if (!canPlace) {
-            alert('该位置已有家具，且高度冲突无法堆叠。请调整高度或选择其他位置。');
+        const stackingResult = await this.checkFurnitureStacking(newFurniture);
+        if (!stackingResult.canPlace) {
+            alert(stackingResult.message || '该位置无法放置家具。请调整高度或选择其他位置。');
             return;
         }
 
@@ -2787,10 +2787,24 @@ class RoomDesigner {
             });
 
             const result = await response.json();
-            return result.canPlace;
+            
+            let canPlace = true;
+            if (result.canPlace !== undefined) {
+                canPlace = result.canPlace;
+            } else if (result.canStack !== undefined) {
+                canPlace = result.canStack;
+            }
+            
+            return {
+                canPlace: canPlace,
+                message: result.message || '无法放置'
+            };
         } catch (error) {
             console.error('检查堆叠失败:', error);
-            return true;
+            return {
+                canPlace: true,
+                message: '检查失败，默认允许放置'
+            };
         }
     }
 
@@ -2812,9 +2826,9 @@ class RoomDesigner {
             elevation: elevation
         };
 
-        const canPlace = await this.checkFurnitureStacking(tempFurniture);
+        const stackingResult = await this.checkFurnitureStacking(tempFurniture);
         
-        if (!canPlace) {
+        if (!stackingResult.canPlace) {
             const elevationSlider = document.getElementById('elevationSlider');
             if (elevationSlider && selectedData.elevation !== undefined) {
                 elevationSlider.value = selectedData.elevation;
@@ -2822,7 +2836,7 @@ class RoomDesigner {
             if (elevationValue) {
                 elevationValue.textContent = (selectedData.elevation || 0).toFixed(1) + 'm';
             }
-            alert('该高度与其他家具冲突，无法放置。请调整高度或移动家具位置。');
+            alert(stackingResult.message || '该高度与其他家具冲突，无法放置。请调整高度或移动家具位置。');
             return;
         }
 

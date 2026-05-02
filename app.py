@@ -1205,6 +1205,7 @@ def check_stacking():
                     return jsonify({
                         'success': False,
                         'canStack': False,
+                        'canPlace': False,
                         'message': f'与{item.get("name", "家具")}高度冲突',
                         'conflictingFurniture': {
                             'uid': item.get('uid'),
@@ -1218,6 +1219,7 @@ def check_stacking():
             return jsonify({
                 'success': False,
                 'canStack': False,
+                'canPlace': False,
                 'message': f'高度超出允许范围 (允许: {new_stacking_range["min"]}m - {new_stacking_range["max"]}m)',
                 'allowedRange': new_stacking_range
             })
@@ -1225,6 +1227,7 @@ def check_stacking():
         return jsonify({
             'success': True,
             'canStack': True,
+            'canPlace': True,
             'message': '可以放置'
         })
     except Exception as e:
